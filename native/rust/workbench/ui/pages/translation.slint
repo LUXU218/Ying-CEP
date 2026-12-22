@@ -1,0 +1,299 @@
+import { Button, CheckBox, ComboBox, LineEdit, ListView, ProgressIndicator, ScrollView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+
+export struct TranslationProvider {
+    key: string,
+    label: string,
+    base-url: string,
+    model: string,
+}
+
+export struct TranslationDraft {
+    source: string,
+    target: string,
+    status: string,
+    reason: string,
+}
+
+export global TranslationState {
+    in property <[TranslationProvider]> providers;
+    in property <[string]> provider-labels;
+    in-out property <[string]> selected-names;
+    in-out property <int> provider-index: -1;
+    in-out property <string> endpoint;
+    in-out property <string> model-name;
+    in-out property <string> secret;
+    in-out property <string> budget;
+    in-out property <string> batch-size;
+    in-out property <string> concurrency;
+    in-out property <string> temperature;
+    in-out property <bool> cache-enabled;
+    in property <string> key-hint;
+    in property <bool> has-key;
+    in property <bool> can-restore-key;
+    in property <bool> checking;
+    in property <string> connection-message;
+    in property <bool> connection-error;
+    in property <string> form-error;
+    in property <bool> running;
+    in property <float> progress;
+    in property <string> progress-text;
+    in property <string> cost-text;
+    in property <[TranslationDraft]> draft;
+    in property <string> summary;
+    in property <int> acceptable-count;
+    in property <bool> can-retry;
+    in property <bool> stale;
+    callback choose-provider(string);
+    callback action(string);
+    callback edit-draft(string, string);
+}
+
+component FieldName inherits Text {
+    min-width: 76px;
+    color: Theme.muted;
+    vertical-alignment: center;
+    font-size: Theme.small;
+}
+
+export component TranslationPage inherits GlassPanel {
+    in property <bool> ready: true;
+    in property <bool> has-plugins: true;
+    property <bool> settings-open;
+    property <string> edit-source;
+    property <string> edit-target;
+    horizontal-stretch: 1;
+    border-width: 1px;
+    border-radius: 9px;
+    border-color: Theme.border;
+
+    Timer {
+        interval: 450ms;
+        running: root.ready && (TranslationState.running || TranslationState.checking);
+        triggered => { TranslationState.action("poll"); }
+    }
+
+    VerticalLayout {
+        padding: 12px;
+        spacing: 8px;
+        HorizontalLayout {
+            spacing: 8px;
+            Text {
+                text: "翻译草稿";
+                color: Theme.text;
+                font-weight: 650;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+            Button {
+                text: root.settings-open ? "收起接口设置" : "接口设置";
+                enabled: root.ready;
+                clicked => { root.settings-open = !root.settings-open; }
+            }
+        }
+        if root.settings-open: ScrollView {
+            min-height: 170px;
+            max-height: 328px;
+            VerticalLayout {
+                width: parent.visible-width;
+                spacing: 7px;
+                HorizontalLayout {
+                    spacing: 6px;
+                    FieldName { text: "服务商"; }
+                    ComboBox {
+                        model: TranslationState.provider-labels;
+                        current-index: TranslationState.provider-index;
+                        enabled: !TranslationState.running && !TranslationState.checking;
+                        accessible-label: "翻译服务商";
+                        selected(label) => { TranslationState.choose-provider(label); }
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 6px;
+                    FieldName { text: "Base URL"; }
+                    LineEdit { text <=> TranslationState.endpoint; accessible-label: "Base URL"; }
+                }
+                HorizontalLayout {
+                    spacing: 6px;
+                    FieldName { text: "模型"; }
+                    LineEdit { text <=> TranslationState.model-name; accessible-label: "模型"; }
+                }
+                HorizontalLayout {
+                    spacing: 6px;
+                    FieldName { text: "API Key"; }
+                    LineEdit {
+                        text <=> TranslationState.secret;
+                        input-type: password;
+                        placeholder-text: TranslationState.key-hint;
+                        accessible-label: "API Key";
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 6px;
+                    FieldName { text: "预算（美元）"; }
+                    LineEdit { text <=> TranslationState.budget; accessible-label: "预算（美元）"; }
+                    FieldName { text: "每批条数"; }
+                    LineEdit { text <=> TranslationState.batch-size; accessible-label: "每批条数"; }
+                }
+                HorizontalLayout {
+                    spacing: 6px;
+                    FieldName { text: "并发"; }
+                    LineEdit { text <=> TranslationState.concurrency; accessible-label: "并发"; }
+                    FieldName { text: "温度"; }
+                    LineEdit { text <=> TranslationState.temperature; accessible-label: "温度"; }
+                }
+                CheckBox {
+                    text: "使用翻译缓存";
+                    checked <=> TranslationState.cache-enabled;
+                }
+                HorizontalLayout {
+                    spacing: 6px;
+                    Button {
+                        text: "保存设置";
+                        enabled: TranslationState.provider-index >= 0 && !TranslationState.running;
+                        clicked => { TranslationState.action("save"); }
+                    }
+                    Button {
+                        text: TranslationState.checking ? "正在连接…" : "测试连接";
+                        enabled: !TranslationState.checking && !TranslationState.running && TranslationState.provider-index >= 0;
+                        clicked => { TranslationState.action("save-and-test"); }
+                    }
+                    Rectangle { horizontal-stretch: 1; }
+                }
+                if TranslationState.has-key || TranslationState.can-restore-key: HorizontalLayout {
+                    spacing: 6px;
+                    if TranslationState.has-key: Button {
+                        text: "清除密钥";
+                        enabled: !TranslationState.running && !TranslationState.checking;
+                        clicked => { TranslationState.action("clear-key"); }
+                    }
+                    if TranslationState.can-restore-key: Button {
+                        text: "恢复上一个密钥";
+                        enabled: !TranslationState.running && !TranslationState.checking;
+                        clicked => { TranslationState.action("restore-key"); }
+                    }
+                    Rectangle { horizontal-stretch: 1; }
+                }
+            }
+        }
+        if TranslationState.form-error != "": Text {
+            text: TranslationState.form-error;
+            color: Theme.danger;
+            wrap: word-wrap;
+        }
+        if TranslationState.connection-message != "": Text {
+            text: TranslationState.connection-message;
+            color: TranslationState.connection-error ? Theme.danger : Theme.muted;
+            wrap: word-wrap;
+        }
+        HorizontalLayout {
+            spacing: 6px;
+            Button {
+                text: "翻译已选插件";
+                primary: true;
+                enabled: root.ready && root.has-plugins && !TranslationState.running && !TranslationState.checking;
+                clicked => { TranslationState.action("translate-plugins"); }
+            }
+            if TranslationState.selected-names.length > 0: Button {
+                text: "翻译选中项（" + TranslationState.selected-names.length + "）";
+                enabled: root.ready && !TranslationState.running && !TranslationState.checking;
+                clicked => { TranslationState.action("translate-selected"); }
+            }
+            if TranslationState.running: Button {
+                text: "取消";
+                clicked => { TranslationState.action("cancel-translation"); }
+            }
+            Rectangle { horizontal-stretch: 1; }
+        }
+        if TranslationState.running: ProgressIndicator { progress: TranslationState.progress; }
+        if TranslationState.running: Text {
+            text: TranslationState.progress-text + "　" + TranslationState.cost-text;
+            color: Theme.muted;
+            font-size: Theme.small;
+            wrap: word-wrap;
+        }
+        if TranslationState.summary != "": Text {
+            text: TranslationState.summary;
+            color: Theme.muted;
+            font-size: Theme.small;
+            wrap: word-wrap;
+        }
+        if TranslationState.stale: Text {
+            text: "插件选择已更改";
+            color: Theme.warning;
+            font-size: Theme.small;
+        }
+        if TranslationState.draft.length == 0: Text {
+            text: "暂无翻译草稿";
+            color: Theme.muted;
+            vertical-alignment: center;
+            horizontal-alignment: center;
+            vertical-stretch: 1;
+        }
+        if TranslationState.draft.length > 0: ListView {
+            min-height: 105px;
+            vertical-stretch: 1;
+            for row in TranslationState.draft: Rectangle {
+                height: Theme.row-height;
+                background: row.source == root.edit-source ? Theme.selection : Theme.surface-alt;
+                HorizontalLayout {
+                    padding-left: 7px;
+                    padding-right: 7px;
+                    spacing: 7px;
+                    VerticalLayout {
+                        alignment: center;
+                        spacing: 2px;
+                        horizontal-stretch: 1;
+                        Text { text: row.source; color: Theme.text; overflow: elide; }
+                        Text {
+                            text: row.target == "" ? (row.reason == "" ? "待处理" : row.reason) : row.target;
+                            color: row.status == "conflict" ? Theme.warning : Theme.muted;
+                            font-size: Theme.small;
+                            overflow: elide;
+                        }
+                    }
+                    Button {
+                        text: "编辑";
+                        enabled: root.ready && !TranslationState.running;
+                        accessible-label: "编辑 " + row.source;
+                        clicked => { root.edit-source = row.source; root.edit-target = row.target; }
+                    }
+                }
+            }
+        }
+        if root.edit-source != "" && TranslationState.draft.length > 0: HorizontalLayout {
+            spacing: 6px;
+            LineEdit {
+                text <=> root.edit-target;
+                accessible-label: root.edit-source + " 的译文";
+                accepted => { TranslationState.edit-draft(root.edit-source, root.edit-target); root.edit-source = ""; }
+            }
+            Button {
+                text: "保存译文";
+                clicked => { TranslationState.edit-draft(root.edit-source, root.edit-target); root.edit-source = ""; }
+            }
+            Button { text: "取消编辑"; clicked => { root.edit-source = ""; } }
+        }
+        if TranslationState.draft.length > 0: HorizontalLayout {
+            spacing: 6px;
+            Button {
+                text: "丢弃草稿";
+                enabled: !TranslationState.running;
+                clicked => { root.edit-source = ""; TranslationState.action("discard-draft"); }
+            }
+            if TranslationState.can-retry: Button {
+                text: "重试待处理";
+                enabled: !TranslationState.running && !TranslationState.checking;
+                clicked => { root.edit-source = ""; TranslationState.action("retry"); }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            Button {
+                text: "接受译文（" + TranslationState.acceptable-count + "）";
+                primary: true;
+                enabled: !TranslationState.running && root.edit-source == "" && TranslationState.acceptable-count > 0;
+                clicked => { TranslationState.action("accept-draft"); }
+            }
+        }
+    }
+}
+import { GlassPanel } from "../appearance.slint";

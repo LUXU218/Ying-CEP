@@ -1,0 +1,24 @@
+[package]
+name = "aelocalizer-core"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+[workspace]
+members = ["python", "dictionary", "translation", "platform", "panels", "engine", "engine-api", "desktop", "workbench", "cep-installer"]
+exclude = ["guard-core", "popup-scan", "guard-profile"]
+resolver = "3"
+
+[dependencies]
+ed25519-dalek = "2"
+encoding_rs = "0.8"
+flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
+indexmap = "2"
+memchr = "2.7"
+regex = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+tempfile = "3"
+zip = { version = "4.6", default-features = false, features = ["deflate-flate2-zlib-rs"] }

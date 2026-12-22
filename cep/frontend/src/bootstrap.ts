@@ -1,0 +1,10 @@
+// CEP 9 的 V8 缺少这些接口，且长列表排序不稳定。面板模块初始化前按需补齐。
+import 'core-js/modules/es.global-this'
+import 'core-js/modules/es.array.flat-map'
+import 'core-js/modules/es.array.sort'
+import 'core-js/modules/es.object.from-entries'
+import 'core-js/modules/es.promise.finally'
+import 'core-js/modules/es.json.stringify'
+import 'abortcontroller-polyfill/dist/polyfill-patch-fetch'
+import '../../media/matte-coverage.cjs'
+import './main'

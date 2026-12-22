@@ -1,0 +1,30 @@
+[package]
+name = "aelocalizer-popup-scan"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "Read-only AE typed popup record scanner for P2.4-E3.7a"
+
+[workspace]
+
+[dependencies]
+aelocalizer-guard-profile = { path = "../guard-profile" }
+encoding_rs = "0.8"
+hex = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+thiserror = "2"
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_System_Diagnostics_Debug",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_Memory",
+    "Win32_System_ProcessStatus",
+    "Win32_System_Threading",
+] }
+
+[[bin]]
+name = "aelocalizer-popup-scan"
+path = "src/main.rs"

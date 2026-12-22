@@ -1,0 +1,230 @@
+[
+  {
+    "file": "layerdiff/LICENSE",
+    "url": "https://huggingface.co/layerdifforg/seethroughv0.0.2_layerdiff3d/resolve/4477e6ce529bc6a141732e1a55a4932176db3b89/LICENSE",
+    "size": 43567,
+    "gitBlob": "c8fbc5e0969b7d4a424ac096d7f7c449a30c6cd4"
+  },
+  {
+    "file": "layerdiff/NOTICE",
+    "url": "https://huggingface.co/layerdifforg/seethroughv0.0.2_layerdiff3d/resolve/4477e6ce529bc6a141732e1a55a4932176db3b89/NOTICE",
+    "size": 2321,
+    "gitBlob": "7f4b3f70eefc6bd4465e9131bed05b4006aca406"
+  },
+  {
+    "file": "layerdiff/README.md",
+    "url": "https://huggingface.co/layerdifforg/seethroughv0.0.2_layerdiff3d/resolve/4477e6ce529bc6a141732e1a55a4932176db3b89/README.md",
+    "size": 2656,
+    "gitBlob": "b4df872731d9a4e0968077d62dbbfd6c2a5d1848"
+  },
+  {
+    "file": "layerdiff/model_index.json",
+    "url": "https://huggingface.co/layerdifforg/seethroughv0.0.2_layerdiff3d/resolve/4477e6ce529bc6a141732e1a55a4932176db3b89/model_index.json",
+    "size": 668,
+    "gitBlob": "3bf962198a9bcee304310516457916338f909520"
+  },
+  {
+    "file": "layerdiff/scheduler/scheduler_config.json",
+    "url": "https://huggingface.co/layerdifforg/seethroughv0.0.2_layerdiff3d/resolve/4477e6ce529bc6a141732e1a55a4932176db3b89/scheduler/scheduler_config.json",
+    "size": 992,
+    "gitBlob": "ed256528d77fda40249c8ab68434fa2e0178aaff"
+  },
+  {
+    "file": "layerdiff/text_encoder/config.json",
+    "url": "https://huggingface.co/layerdifforg/seethroughv0.0.2_layerdiff3d/resolve/4477e6ce529bc6a141732e1a55a4932176db3b89/text_encoder/config.json",
+    "size": 561,
+    "gitBlob": "184c41a8a1122dbf4125eb4ecfab3cf9f679cfe9"
+  },
+  {
+    "file": "layerdiff/text_encoder/model.safetensors",
+    "url": "https://huggingface.co/layerdifforg/seethroughv0.0.2_layerdiff3d/resolve/4477e6ce529bc6a141732e1a55a4932176db3b89/text_encoder/model.safetensors",
+    "size": 246144352,
+    "sha256": "e4c36502d1f3fca20e6a8db3af2ab8213bb59178a5ff77aab086f0992cd0237d"
+  },
+  {
+    "file": "layerdiff/text_encoder_2/config.json",
+    "url": "https://huggingface.co/layerdifforg/seethroughv0.0.2_layerdiff3d/resolve/4477e6ce529bc6a141732e1a55a4932176db3b89/text_encoder_2/config.json",
+    "size": 571,
+    "gitBlob": "5c56b6649e5039930e088dee8f609070f156f26f"
+  },
+  {
+    "file": "layerdiff/text_encoder_2/model.safetensors",
+    "url": "https://huggingface.co/layerdifforg/seethroughv0.0.2_layerdiff3d/resolve/4477e6ce529bc6a141732e1a55a4932176db3b89/text_encoder_2/model.safetensors",
+    "size": 1389382688,
+    "sha256": "b361da6fb93514411949c779d3abd7684e19900a6e566eaf64ea5a3697b23a21"
+  },
+  {
+    "file": "layerdiff/tokenizer/merges.txt",
+    "url": "https://huggingface.co/layerdifforg/seethroughv0.0.2_layerdiff3d/resolve/4477e6ce529bc6a141732e1a55a4932176db3b89/tokenizer/merges.txt",
+    "size": 524619,
+    "gitBlob": "76e821f1b6f0a9709293c3b6b51ed90980b3166b"
+  },
+  {
+    "file": "layerdiff/tokenizer/special_tokens_map.json",
+    "url": "https://huggingface.co/layerdifforg/seethroughv0.0.2_layerdiff3d/resolve/4477e6ce529bc6a141732e1a55a4932176db3b89/tokenizer/special_tokens_map.json",
+    "size": 585,
+    "gitBlob": "b5018cd2c0d0f31e08ba78d639e05736101ca08a"
+  },
+  {
+    "file": "layerdiff/tokenizer/tokenizer_config.json",
+    "url": "https://huggingface.co/layerdifforg/seethroughv0.0.2_layerdiff3d/resolve/4477e6ce529bc6a141732e1a55a4932176db3b89/tokenizer/tokenizer_config.json",
+    "size": 755,
+    "gitBlob": "0ad88c5e80ee19b52006a7330ae588a34a399848"
+  },
+  {
+    "file": "layerdiff/tokenizer/vocab.json",
+    "url": "https://huggingface.co/layerdifforg/seethroughv0.0.2_layerdiff3d/resolve/4477e6ce529bc6a141732e1a55a4932176db3b89/tokenizer/vocab.json",
+    "size": 1059962,
+    "gitBlob": "469be27c5c010538f845f518c4f5e8574c78f7c8"
+  },
+  {
+    "file": "layerdiff/tokenizer_2/merges.txt",
+    "url": "https://huggingface.co/layerdifforg/seethroughv0.0.2_layerdiff3d/resolve/4477e6ce529bc6a141732e1a55a4932176db3b89/tokenizer_2/merges.txt",
+    "size": 524619,
+    "gitBlob": "76e821f1b6f0a9709293c3b6b51ed90980b3166b"
+  },
+  {
+    "file": "layerdiff/tokenizer_2/special_tokens_map.json",
+    "url": "https://huggingface.co/layerdifforg/seethroughv0.0.2_layerdiff3d/resolve/4477e6ce529bc6a141732e1a55a4932176db3b89/tokenizer_2/special_tokens_map.json",
+    "size": 574,
+    "gitBlob": "eaf8780e3c90b1af01a8574bf8596a9acebe6858"
+  },
+  {
+    "file": "layerdiff/tokenizer_2/tokenizer_config.json",
+    "url": "https://huggingface.co/layerdifforg/seethroughv0.0.2_layerdiff3d/resolve/4477e6ce529bc6a141732e1a55a4932176db3b89/tokenizer_2/tokenizer_config.json",
+    "size": 906,
+    "gitBlob": "dc097ae967f931ac94b3762db0073a76abf66b41"
+  },
+  {
+    "file": "layerdiff/tokenizer_2/vocab.json",
+    "url": "https://huggingface.co/layerdifforg/seethroughv0.0.2_layerdiff3d/resolve/4477e6ce529bc6a141732e1a55a4932176db3b89/tokenizer_2/vocab.json",
+    "size": 1059962,
+    "gitBlob": "469be27c5c010538f845f518c4f5e8574c78f7c8"
+  },
+  {
+    "file": "layerdiff/trans_vae/config.json",
+    "url": "https://huggingface.co/layerdifforg/seethroughv0.0.2_layerdiff3d/resolve/4477e6ce529bc6a141732e1a55a4932176db3b89/trans_vae/config.json",
+    "size": 139,
+    "gitBlob": "b87fabc870d5f3ed2a0c9990d168394693ac7fac"
+  },
+  {
+    "file": "layerdiff/trans_vae/diffusion_pytorch_model.safetensors",
+    "url": "https://huggingface.co/layerdifforg/seethroughv0.0.2_layerdiff3d/resolve/4477e6ce529bc6a141732e1a55a4932176db3b89/trans_vae/diffusion_pytorch_model.safetensors",
+    "size": 210639792,
+    "sha256": "925ffed4df7b2f57dbb549ac1ef374a26a1ead8d247eaf054dab641f82a8e0b7"
+  },
+  {
+    "file": "layerdiff/unet/config.json",
+    "url": "https://huggingface.co/layerdifforg/seethroughv0.0.2_layerdiff3d/resolve/4477e6ce529bc6a141732e1a55a4932176db3b89/unet/config.json",
+    "size": 1985,
+    "gitBlob": "f63649415e2b89eed138af0e8cdce46ceda7812f"
+  },
+  {
+    "file": "layerdiff/unet/diffusion_pytorch_model.safetensors",
+    "url": "https://huggingface.co/layerdifforg/seethroughv0.0.2_layerdiff3d/resolve/4477e6ce529bc6a141732e1a55a4932176db3b89/unet/diffusion_pytorch_model.safetensors",
+    "size": 8142919672,
+    "sha256": "05b5cd5ee2cbd7cd9c23008b7f76918cfc8e75aa0c45e7ce4cd1c741629b8f1d"
+  },
+  {
+    "file": "layerdiff/vae/config.json",
+    "url": "https://huggingface.co/layerdifforg/seethroughv0.0.2_layerdiff3d/resolve/4477e6ce529bc6a141732e1a55a4932176db3b89/vae/config.json",
+    "size": 932,
+    "gitBlob": "52868beadc84182071c8bc41804560dac30bc660"
+  },
+  {
+    "file": "layerdiff/vae/diffusion_pytorch_model.safetensors",
+    "url": "https://huggingface.co/layerdifforg/seethroughv0.0.2_layerdiff3d/resolve/4477e6ce529bc6a141732e1a55a4932176db3b89/vae/diffusion_pytorch_model.safetensors",
+    "size": 167335590,
+    "sha256": "ce4b137acad050c9072769cfb02fdc6ecb8dc0957586db5f6fab71d18103ccc1"
+  },
+  {
+    "file": "marigold/LICENSE",
+    "url": "https://huggingface.co/layerdifforg/seethroughv0.0.1_marigold/resolve/4f4ffc46050b6feb764b628859968a26e76e6b6a/LICENSE",
+    "size": 39470,
+    "gitBlob": "447ff5a7dbe9450b8c97c5eb7da196927385c4c6"
+  },
+  {
+    "file": "marigold/NOTICE",
+    "url": "https://huggingface.co/layerdifforg/seethroughv0.0.1_marigold/resolve/4f4ffc46050b6feb764b628859968a26e76e6b6a/NOTICE",
+    "size": 1909,
+    "gitBlob": "243694479d490640d31d66342e9f4f3c4c8a3173"
+  },
+  {
+    "file": "marigold/README.md",
+    "url": "https://huggingface.co/layerdifforg/seethroughv0.0.1_marigold/resolve/4f4ffc46050b6feb764b628859968a26e76e6b6a/README.md",
+    "size": 2634,
+    "gitBlob": "3312e38bc2f2f3c821d3fe7e303fc5070119e8eb"
+  },
+  {
+    "file": "marigold/model_index.json",
+    "url": "https://huggingface.co/layerdifforg/seethroughv0.0.1_marigold/resolve/4f4ffc46050b6feb764b628859968a26e76e6b6a/model_index.json",
+    "size": 499,
+    "gitBlob": "503a2ec28d6d20759efc004ee4be4cfd224a48d3"
+  },
+  {
+    "file": "marigold/scheduler/scheduler_config.json",
+    "url": "https://huggingface.co/layerdifforg/seethroughv0.0.1_marigold/resolve/4f4ffc46050b6feb764b628859968a26e76e6b6a/scheduler/scheduler_config.json",
+    "size": 538,
+    "gitBlob": "077bfbd780f0c0a7898ae7a1a7197c79aed8a48b"
+  },
+  {
+    "file": "marigold/text_encoder/config.json",
+    "url": "https://huggingface.co/layerdifforg/seethroughv0.0.1_marigold/resolve/4f4ffc46050b6feb764b628859968a26e76e6b6a/text_encoder/config.json",
+    "size": 556,
+    "gitBlob": "a149b3c1ae840e9da60bb7b2ff3be97d6c9d4d8d"
+  },
+  {
+    "file": "marigold/text_encoder/model.safetensors",
+    "url": "https://huggingface.co/layerdifforg/seethroughv0.0.1_marigold/resolve/4f4ffc46050b6feb764b628859968a26e76e6b6a/text_encoder/model.safetensors",
+    "size": 680820760,
+    "sha256": "305b018799a2e1dba83e9db17654309814ff4212e40b8096b237ce2e3794a132"
+  },
+  {
+    "file": "marigold/tokenizer/merges.txt",
+    "url": "https://huggingface.co/layerdifforg/seethroughv0.0.1_marigold/resolve/4f4ffc46050b6feb764b628859968a26e76e6b6a/tokenizer/merges.txt",
+    "size": 524619,
+    "gitBlob": "76e821f1b6f0a9709293c3b6b51ed90980b3166b"
+  },
+  {
+    "file": "marigold/tokenizer/special_tokens_map.json",
+    "url": "https://huggingface.co/layerdifforg/seethroughv0.0.1_marigold/resolve/4f4ffc46050b6feb764b628859968a26e76e6b6a/tokenizer/special_tokens_map.json",
+    "size": 460,
+    "gitBlob": "ae0c5be6f35217e51c4c000fd325d8de0294e99c"
+  },
+  {
+    "file": "marigold/tokenizer/tokenizer_config.json",
+    "url": "https://huggingface.co/layerdifforg/seethroughv0.0.1_marigold/resolve/4f4ffc46050b6feb764b628859968a26e76e6b6a/tokenizer/tokenizer_config.json",
+    "size": 886,
+    "gitBlob": "94655315ab76e016a2ae4c594e13df5c54342183"
+  },
+  {
+    "file": "marigold/tokenizer/vocab.json",
+    "url": "https://huggingface.co/layerdifforg/seethroughv0.0.1_marigold/resolve/4f4ffc46050b6feb764b628859968a26e76e6b6a/tokenizer/vocab.json",
+    "size": 1059962,
+    "gitBlob": "469be27c5c010538f845f518c4f5e8574c78f7c8"
+  },
+  {
+    "file": "marigold/unet/config.json",
+    "url": "https://huggingface.co/layerdifforg/seethroughv0.0.1_marigold/resolve/4f4ffc46050b6feb764b628859968a26e76e6b6a/unet/config.json",
+    "size": 1890,
+    "gitBlob": "fdce9929db4883757c28389d5a037149aee86f2a"
+  },
+  {
+    "file": "marigold/unet/diffusion_pytorch_model.safetensors",
+    "url": "https://huggingface.co/layerdifforg/seethroughv0.0.1_marigold/resolve/4f4ffc46050b6feb764b628859968a26e76e6b6a/unet/diffusion_pytorch_model.safetensors",
+    "size": 2426482432,
+    "sha256": "baf19abcc3b59af0e9a32b19781bf062aa99ced5d6f7d661902b59b0b4e1fb29"
+  },
+  {
+    "file": "marigold/vae/config.json",
+    "url": "https://huggingface.co/layerdifforg/seethroughv0.0.1_marigold/resolve/4f4ffc46050b6feb764b628859968a26e76e6b6a/vae/config.json",
+    "size": 919,
+    "gitBlob": "3de849a1cb61c767c47ce3ebf54507975ba32414"
+  },
+  {
+    "file": "marigold/vae/diffusion_pytorch_model.safetensors",
+    "url": "https://huggingface.co/layerdifforg/seethroughv0.0.1_marigold/resolve/4f4ffc46050b6feb764b628859968a26e76e6b6a/vae/diffusion_pytorch_model.safetensors",
+    "size": 167335590,
+    "sha256": "8d0c34f57abe50f323040f2366c8e22b941068dcdf53c8eb1d6fafb838afecb7"
+  }
+]

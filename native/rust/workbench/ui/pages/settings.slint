@@ -1,0 +1,306 @@
+import { Button, CheckBox, ComboBox, LineEdit, ProgressIndicator, ScrollView, Slider, TextEdit } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { GlassPanel } from "../appearance.slint";
+
+export global SettingsApi {
+    callback action(string);
+    callback change(string, string);
+    callback toggle(string, bool);
+    callback adjust(string, float);
+
+    in property <string> ui-font;
+    in property <[string]> font-families;
+    in property <string> text-color;
+    in property <bool> auto-scan: true;
+    in property <bool> startup-with-ae;
+    in property <string> background-path;
+    in property <string> background-preset;
+    in property <string> fit: "cover";
+    in property <float> blur: 24;
+    in property <float> brightness: 94;
+    in property <float> saturation: 92;
+    in property <float> contrast: 100;
+    in property <float> dim: 0.22;
+    in property <float> glass-blur: 0;
+    in property <string> data-path;
+    in property <string> data-usage;
+    in property <int> cache-entries;
+    in property <string> pack-path;
+    in property <string> pack-preview;
+    in property <bool> pack-can-import;
+    in property <bool> pack-pending;
+    in property <string> update-repository;
+    in property <string> update-state;
+    in property <string> update-text;
+    in property <string> update-notes;
+    in property <int> update-progress: -1;
+    in property <bool> update-pending;
+    in property <string> diagnostic;
+}
+
+component Panel inherits GlassPanel {
+    in property <string> title;
+    border-width: 1px;
+    border-color: Theme.border;
+    border-radius: 9px;
+    VerticalLayout {
+        padding: 16px;
+        spacing: 12px;
+        Text { text: root.title; font-weight: 650; color: Theme.text; }
+        @children
+    }
+}
+
+component Row inherits HorizontalLayout {
+    in property <string> label;
+    min-height: 34px;
+    spacing: 10px;
+    Text {
+        text: root.label;
+        min-width: 106px;
+        color: Theme.text;
+        vertical-alignment: center;
+    }
+    @children
+}
+
+component Choice inherits Row {
+    in property <[string]> labels;
+    in property <[string]> values;
+    in property <int> choice;
+    in property <string> field;
+    ComboBox {
+        model: root.labels;
+        current-index: root.choice;
+        accessible-label: root.label;
+        horizontal-stretch: 1;
+        selected => { SettingsApi.change(root.field, root.values[self.current-index]); }
+    }
+}
+
+component Range inherits Row {
+    in property <float> current;
+    in property <float> low;
+    in property <float> high;
+    in property <float> step: 1;
+    in property <float> display-scale: 1;
+    in property <string> suffix: "";
+    in property <string> field;
+    control := Slider {
+        minimum: root.low;
+        maximum: root.high;
+        value: root.current;
+        step: root.step;
+        accessible-label: root.label;
+        horizontal-stretch: 1;
+        released(value) => { SettingsApi.adjust(root.field, value); }
+    }
+    Text {
+        text: round(control.value * root.display-scale) + root.suffix;
+        min-width: 46px;
+        color: Theme.muted;
+        vertical-alignment: center;
+        horizontal-alignment: right;
+    }
+}
+
+component EditRow inherits Row {
+    in property <string> value;
+    in property <string> hint;
+    in property <string> field;
+    in property <bool> enabled: true;
+    editor := LineEdit {
+        text: root.value;
+        placeholder-text: root.hint;
+        accessible-label: root.label;
+        enabled: root.enabled;
+        horizontal-stretch: 1;
+        accepted(text) => { SettingsApi.change(root.field, text); }
+    }
+    Button {
+        text: "保存";
+        enabled: root.enabled && editor.text != root.value;
+        clicked => { SettingsApi.change(root.field, editor.text); }
+    }
+}
+
+export component SettingsPage inherits Rectangle {
+    in-out property <int> section;
+    in property <bool> ready: true;
+    private property <bool> update-busy: SettingsApi.update-pending || SettingsApi.update-state == "checking" ||
+        SettingsApi.update-state == "downloading" || SettingsApi.update-state == "installing";
+
+    VerticalLayout {
+        spacing: Theme.gap;
+        HorizontalLayout {
+            spacing: 6px;
+            for tab[i] in ["外观", "常规", "数据", "更新", "诊断"]: Button {
+                text: tab;
+                checkable: true;
+                checked: root.section == i;
+                clicked => {
+                    if (root.section != i) {
+                        root.section = i;
+                        if (i == 2) { SettingsApi.action("data-usage"); }
+                        if (i == 4) { SettingsApi.action("diagnostic"); }
+                    }
+                    self.checked = root.section == i;
+                }
+            }
+            Rectangle { horizontal-stretch: 1; }
+        }
+        if root.section == 0: ScrollView {
+            VerticalLayout {
+                width: 100%;
+                spacing: Theme.gap;
+                Panel {
+                    title: "主题";
+                    Choice { label: "显示模式"; labels: ["浅色", "深色", "跟随系统"]; values: ["light", "dark", "system"]; choice: Theme.mode == "dark" ? 1 : Theme.mode == "system" ? 2 : 0; field: "theme"; }
+                    Choice { label: "强调色"; labels: ["蓝色", "紫色", "青色", "琥珀色", "玫红色", "灰蓝色"]; values: ["blue", "violet", "teal", "amber", "rose", "slate"]; choice: Theme.accent-key == "violet" ? 1 : Theme.accent-key == "teal" ? 2 : Theme.accent-key == "amber" ? 3 : Theme.accent-key == "rose" ? 4 : Theme.accent-key == "slate" ? 5 : 0; field: "accent"; }
+                    Choice { label: "布局密度"; labels: ["紧凑", "标准", "宽松"]; values: ["compact", "normal", "relaxed"]; choice: Theme.density == "compact" ? 0 : Theme.density == "relaxed" ? 2 : 1; field: "density"; }
+                    Choice { label: "界面字号"; labels: ["小", "标准", "大"]; values: ["small", "normal", "large"]; choice: Theme.font-scale == "small" ? 0 : Theme.font-scale == "large" ? 2 : 1; field: "font-scale"; }
+                    EditRow { label: "界面字体"; value: SettingsApi.ui-font; hint: "Microsoft YaHei UI"; field: "ui-font"; }
+                    if SettingsApi.font-families.length > 0: Row {
+                        label: "系统字体";
+                        ComboBox {
+                            model: SettingsApi.font-families;
+                            current-index: -1;
+                            accessible-label: "系统字体";
+                            selected(font) => { SettingsApi.change("ui-font", font); }
+                        }
+                        Button { text: "默认字体"; enabled: SettingsApi.ui-font != ""; clicked => { SettingsApi.change("ui-font", ""); } }
+                    }
+                    EditRow { label: "文字颜色"; value: SettingsApi.text-color; hint: "跟随主题，或输入 #RRGGBB"; field: "text-color"; }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Button { text: "取色"; clicked => { SettingsApi.action("choose-text-color"); } }
+                        Button { text: "默认颜色"; enabled: SettingsApi.text-color != ""; clicked => { SettingsApi.change("text-color", ""); } }
+                        CheckBox { text: "减少动态效果"; checked: Theme.reduce-motion; toggled => { SettingsApi.toggle("reduce-motion", self.checked); } }
+                        Rectangle { horizontal-stretch: 1; }
+                        Button { text: "恢复默认外观"; clicked => { SettingsApi.action("reset-appearance"); } }
+                    }
+                }
+                Panel {
+                    title: "本地背景";
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Button { text: "选择图片或视频"; enabled: root.ready; clicked => { SettingsApi.action("choose-background"); } }
+                        Button { text: "清除背景"; enabled: SettingsApi.background-path != ""; clicked => { SettingsApi.action("wallpaper-clear"); } }
+                        Rectangle { horizontal-stretch: 1; }
+                    }
+                    if SettingsApi.background-path != "": LineEdit {
+                        text: SettingsApi.background-path;
+                        accessible-label: "本地背景文件";
+                        read-only: true;
+                    }
+                    Choice { label: "画面适应"; labels: ["铺满", "完整显示"]; values: ["cover", "contain"]; choice: SettingsApi.fit == "contain" ? 1 : 0; field: "fit"; }
+                    Choice { label: "背景预设"; labels: ["自定义", "清晰", "柔和", "磨砂", "阅读"]; values: ["", "clear", "soft", "frosted", "reading"]; choice: SettingsApi.background-preset == "clear" ? 1 : SettingsApi.background-preset == "soft" ? 2 : SettingsApi.background-preset == "frosted" ? 3 : SettingsApi.background-preset == "reading" ? 4 : 0; field: "preset"; }
+                    Range { label: "背景模糊"; field: "blur"; current: SettingsApi.blur; low: 0; high: 60; }
+                    Range { label: "亮度"; field: "brightness"; current: SettingsApi.brightness; low: 50; high: 160; suffix: "%"; }
+                    Range { label: "饱和度"; field: "saturation"; current: SettingsApi.saturation; low: 0; high: 200; suffix: "%"; }
+                    Range { label: "对比度"; field: "contrast"; current: SettingsApi.contrast; low: 50; high: 160; suffix: "%"; }
+                    Range { label: "背景遮罩"; field: "dim"; current: SettingsApi.dim; low: 0.05; high: 0.95; step: 0.01; display-scale: 100; suffix: "%"; }
+                    Range { label: "面板磨砂"; field: "glassBlur"; current: SettingsApi.glass-blur; low: 0; high: 60; }
+                    Range { label: "底板不透明度"; field: "plate"; current: Theme.plate; low: 0; high: 1; step: 0.01; display-scale: 100; suffix: "%"; }
+                }
+            }
+        }
+        if root.section == 1: ScrollView {
+            VerticalLayout {
+                width: 100%;
+                spacing: Theme.gap;
+                Panel {
+                    title: "启动";
+                    CheckBox { text: "随 After Effects 启动"; checked: SettingsApi.startup-with-ae; enabled: root.ready; toggled => { SettingsApi.toggle("startup", self.checked); } }
+                    CheckBox { text: "打开工作台时自动扫描插件"; checked: SettingsApi.auto-scan; enabled: root.ready; toggled => { SettingsApi.toggle("auto-scan", self.checked); } }
+                }
+                Panel {
+                    title: "快速找效果";
+                    HorizontalLayout {
+                        Button { text: "配置快捷键"; clicked => { SettingsApi.action("picker-settings"); } }
+                        Rectangle { horizontal-stretch: 1; }
+                    }
+                }
+            }
+        }
+        if root.section == 2: ScrollView {
+            VerticalLayout {
+                width: 100%;
+                spacing: Theme.gap;
+                Panel {
+                    title: "数据目录";
+                    LineEdit { text: SettingsApi.data-path; read-only: true; accessible-label: "数据目录"; }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Text { text: SettingsApi.data-usage; color: Theme.muted; vertical-alignment: center; horizontal-stretch: 1; }
+                        Button { text: "刷新"; clicked => { SettingsApi.action("data-usage"); } }
+                        Button { text: "打开目录"; clicked => { SettingsApi.action("open-data-dir"); } }
+                    }
+                }
+                Panel {
+                    title: "词典包";
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Button { text: "导入词典包"; enabled: root.ready && !SettingsApi.pack-pending; clicked => { SettingsApi.action("choose-import"); } }
+                        Button { text: "导出词典"; enabled: root.ready; clicked => { SettingsApi.action("choose-export"); } }
+                        Rectangle { horizontal-stretch: 1; }
+                    }
+                    if SettingsApi.pack-path != "": VerticalLayout {
+                        spacing: 8px;
+                        LineEdit { text: SettingsApi.pack-path; read-only: true; accessible-label: "待导入词典包路径"; }
+                        Text { text: SettingsApi.pack-preview; color: Theme.text; wrap: word-wrap; }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            Button { text: "取消"; enabled: !SettingsApi.pack-pending; clicked => { SettingsApi.action("cancel-import"); } }
+                            Button { text: "确认导入"; primary: true; enabled: SettingsApi.pack-can-import && !SettingsApi.pack-pending; clicked => { SettingsApi.action("import-pack"); } }
+                            Rectangle { horizontal-stretch: 1; }
+                        }
+                    }
+                }
+                Panel {
+                    title: "AI 翻译缓存";
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Text { text: SettingsApi.cache-entries + " 条"; color: Theme.muted; vertical-alignment: center; horizontal-stretch: 1; }
+                        Button { text: "清空缓存"; enabled: SettingsApi.cache-entries > 0; clicked => { SettingsApi.action("clear-ai-cache"); } }
+                    }
+                }
+            }
+        }
+        if root.section == 3: ScrollView {
+            VerticalLayout {
+                width: 100%;
+                spacing: Theme.gap;
+                Panel {
+                    title: "版本更新";
+                    EditRow { label: "GitHub 仓库"; value: SettingsApi.update-repository; hint: "owner/repository"; field: "update-repository"; enabled: !root.update-busy; }
+                    if SettingsApi.update-text != "": Text { text: SettingsApi.update-text; color: Theme.text; wrap: word-wrap; }
+                    if SettingsApi.update-state == "downloading": ProgressIndicator {
+                        progress: max(0, SettingsApi.update-progress) / 100;
+                        indeterminate: SettingsApi.update-progress < 0;
+                    }
+                    if SettingsApi.update-notes != "": TextEdit { text: SettingsApi.update-notes; read-only: true; min-height: 120px; }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Button { text: "打开下载目录"; clicked => { SettingsApi.action("open-update-folder"); } }
+                        Rectangle { horizontal-stretch: 1; }
+                        if SettingsApi.update-state == "downloaded": Button { text: "安装更新"; primary: true; enabled: !root.update-busy; clicked => { SettingsApi.action("update-install"); } }
+                        if SettingsApi.update-state == "available" || SettingsApi.update-state == "download-error": Button { text: "下载更新"; primary: true; enabled: !root.update-busy; clicked => { SettingsApi.action("update-download"); } }
+                        Button { text: "检查更新"; enabled: root.ready && !root.update-busy; clicked => { SettingsApi.action("update-check"); } }
+                    }
+                }
+            }
+        }
+        if root.section == 4: Panel {
+            title: "运行诊断";
+            report := TextEdit { text: SettingsApi.diagnostic; read-only: true; min-height: 180px; accessible-label: "运行诊断信息"; }
+            HorizontalLayout {
+                spacing: 8px;
+                Button { text: "刷新"; clicked => { SettingsApi.action("diagnostic"); } }
+                Button { text: "复制诊断信息"; enabled: SettingsApi.diagnostic != ""; clicked => { report.select-all(); report.copy(); } }
+                Button { text: "打开引擎日志"; clicked => { SettingsApi.action("open-engine-log"); } }
+                Rectangle { horizontal-stretch: 1; }
+            }
+        }
+    }
+}

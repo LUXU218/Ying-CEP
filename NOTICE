@@ -1,0 +1,10 @@
+Ying CEP · 映
+Copyright 2026 Ying CEP contributors
+
+This distribution includes code from AeLocalizer, copyright 2026 AeLocalizer contributors, originally released under the MIT License. The accompanying LICENSE-MIT preserves that grant and its notices.
+
+Portions of the panel and script localization code are derived from After Effects Plugin Localizer, copyright 2026 verse. Its MIT terms are preserved in native/rust/panels/LICENSE and in licenses/Panels-MIT.txt in the binary distribution.
+
+Ying CEP changes the release layout, separates optional models, uses built-in CEP interfaces, and supplies new artwork and documentation. The project's own contributions are licensed under Apache License 2.0.
+
+Third-party programs, model weights, data and brand names retain their respective rights and terms. See THIRD_PARTY_NOTICES.md. Adobe and After Effects are trademarks of Adobe. This is an independent project.

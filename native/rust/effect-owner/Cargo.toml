@@ -1,0 +1,30 @@
+[package]
+name = "aelocalizer-effect-owner"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "Rust effect title ownership, scope and Frida title-hook backend"
+
+[workspace]
+
+[dependencies]
+aelocalizer-frida-host = { path = "../frida-host" }
+aelocalizer-guard-core = { path = "../guard-core" }
+aelocalizer-guard-profile = { path = "../guard-profile" }
+aelocalizer-popup-scan = { path = "../popup-scan" }
+encoding_rs = "0.8"
+hex = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+thiserror = "2"
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_System_Threading",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_Graphics_Gdi",
+] }
+
+[dev-dependencies]
+tempfile = "3"

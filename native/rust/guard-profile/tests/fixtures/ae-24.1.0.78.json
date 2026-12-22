@@ -1,0 +1,266 @@
+{
+  "checkbox_widget": {
+    "cap_offset": 24,
+    "inline_capacity": 7,
+    "len_offset": 16,
+    "path": "C:\\Program Files\\Adobe\\Adobe After Effects 2024\\Support Files\\dvaui.dll",
+    "return_offset": 169,
+    "symbols": {
+      "draw": {
+        "bytes": "488bc448895818555657415441554156",
+        "name": "?Draw@UI_Checkbox@controls@dvaui@@SAXAEBVDrawCheckBoxParams@23@PEAVDrawbot@drawbot@3@@Z"
+      },
+      "getter": {
+        "bytes": "488d81b8010000c3",
+        "name": "?GetString@DrawCheckBoxParams@controls@dvaui@@QEBAAEBV?$basic_string@_WU?$char_traits@_W@std@@U?$STLAllocator@_W@allocator@dvacore@@@std@@XZ"
+      },
+      "parent": {
+        "bytes": "48895c241048897424185748",
+        "name": "?UI_GetParentNode@UI_Node@ui@dvaui@@QEBAPEBV123@XZ"
+      },
+      "wrapper": {
+        "bytes": "48895c24184889742420574881ec7002",
+        "name": "?UI_Draw@UI_Checkbox@controls@dvaui@@MEBAXPEAVDrawbot@drawbot@3@@Z"
+      }
+    },
+    "text_offset": 440
+  },
+  "classic_popup": {
+    "call_bytes": "ff15a9d77500",
+    "call_rva": 28276497,
+    "draw": "?Draw@UI_Popup@controls@dvaui@@SAXAEBVDrawPopupParameters@23@PEAVDrawbot@drawbot@3@@Z",
+    "helpers": {
+      "component": {
+        "bytes": "4883ec284c8b411048b8abaa",
+        "name": "?GetComponent@TDB_StreamIDPath@@QEBAAEBVTDB_StreamID@@I@Z"
+      },
+      "dtor": {
+        "bytes": "488d05418502004889014883",
+        "name": "??1TDB_StreamIDPath@@UEAA@XZ"
+      },
+      "length": {
+        "bytes": "488bc1488b4910482b480848",
+        "name": "?GetLength@TDB_StreamIDPath@@QEBAIXZ"
+      },
+      "match": {
+        "bytes": "488d4108c3cccccccccccccc",
+        "name": "?GetMatchName@TDB_StreamID@@QEBAAEBVTDB_MatchName@@XZ"
+      },
+      "name": {
+        "bytes": "488bd1488d0d26870500e961",
+        "name": "?GetName@TDB_MatchName@@QEBAPEBEXZ"
+      }
+    },
+    "owner": {
+      "bytes": "48895c241048896c2418488974242057",
+      "name": "?Draw@CECStream@@UEAAXPEAVDrawbot@drawbot@dvaui@@@Z"
+    },
+    "owner_vtable": 37032264,
+    "path": {
+      "bytes": "48895c240848896c24104889742418574883ec50488bf2488bf9488b01ff9078",
+      "name": "?StreamPath@CECStream@@UEAA?AVTDB_StreamIDPath@@XZ"
+    }
+  },
+  "classic_text": {
+    "helpers": {
+      "component": {
+        "bytes": "4883ec284c8b411048b8abaa",
+        "name": "?GetComponent@TDB_StreamIDPath@@QEBAAEBVTDB_StreamID@@I@Z"
+      },
+      "dtor": {
+        "bytes": "488d05418502004889014883",
+        "name": "??1TDB_StreamIDPath@@UEAA@XZ"
+      },
+      "length": {
+        "bytes": "488bc1488b4910482b480848",
+        "name": "?GetLength@TDB_StreamIDPath@@QEBAIXZ"
+      },
+      "match": {
+        "bytes": "488d4108c3cccccccccccccc",
+        "name": "?GetMatchName@TDB_StreamID@@QEBAAEBVTDB_MatchName@@XZ"
+      },
+      "name": {
+        "bytes": "488bd1488d0d26870500e961",
+        "name": "?GetName@TDB_MatchName@@QEBAPEBEXZ"
+      }
+    },
+    "owners": {
+      "27443126": {
+        "bytes": "48895c24184889742420574881eca000",
+        "rva": 27442848
+      }
+    },
+    "path": {
+      "bytes": "48895c240848896c24104889742418574883ec50488bf2488bf9488b01ff9078",
+      "name": "?StreamPath@CECStream@@UEAA?AVTDB_StreamIDPath@@XZ"
+    }
+  },
+  "draw": {
+    "additional_sites": [],
+    "arg5_slot": 32,
+    "arg_slot": 40,
+    "call_bytes": "e885e299ff",
+    "call_rva": 27443126,
+    "callsites": 22,
+    "checkbox_sites": [
+      {
+        "arg6_bytes": "4c89742428",
+        "call_bytes": "e81cfbffff",
+        "call_rva": 20752159,
+        "checkbox_scope": {
+          "calls": [
+            {
+              "bytes": "e87eeb9aff",
+              "owner_rva": 27376112,
+              "rva": 27376365
+            }
+          ],
+          "entry_bytes": "4053565741564881ec98000000c5f829",
+          "entry_rva": 20751984,
+          "owners": [
+            {
+              "bytes": "48895c2418574881ec80000000488bfa",
+              "rva": 27376112
+            }
+          ],
+          "vtable_rva": 37038504
+        },
+        "pre_bytes": "c5fa114424204c8bc0488bd7488bce",
+        "pre_rva": 20752144,
+        "ret_bytes": "488b4e10488b0149",
+        "ret_rva": 20752164
+      }
+    ],
+    "confidence": 0.901,
+    "draw_export": "?EDB_DrawString@@YAXPEAVDrawbot@drawbot@dvaui@@AEBVColorRGBA@23@PEBUFontInterface@23@MMAEBV?$basic_string@_WU?$char_traits@_W@std@@U?$STLAllocator@_W@allocator@dvacore@@@std@@W4TextAlignment@23@W4TextTruncation@23@M@Z",
+    "draw_family": "single",
+    "kind": "afterfxlib",
+    "known_version": "24.1.0.78",
+    "path": "C:\\Program Files\\Adobe\\Adobe After Effects 2024\\Support Files\\AfterFXLib.dll",
+    "pre_bytes": "c5fa11442420",
+    "pre_rva": 27443109,
+    "ret_bytes": "90488b9424800000",
+    "ret_rva": 27443131,
+    "runner_up": 0.418,
+    "sha256": "c3b7da8d8854338133e754cb06072b4377714a4856eded37e01ef5d3517f46b8",
+    "signature_sha256": "95bb916b50c14d4d653acc81e4f856b20c90557beb3cd5ef2e522607a34e896a",
+    "verified_build": true
+  },
+  "layer_popup": {
+    "call_bytes": "ff15d2bbb100",
+    "call_rva": 24327624,
+    "helpers": {
+      "component": {
+        "bytes": "4883ec284c8b411048b8abaa",
+        "name": "?GetComponent@TDB_StreamIDPath@@QEBAAEBVTDB_StreamID@@I@Z"
+      },
+      "dtor": {
+        "bytes": "488d05418502004889014883",
+        "name": "??1TDB_StreamIDPath@@UEAA@XZ"
+      },
+      "length": {
+        "bytes": "488bc1488b4910482b480848",
+        "name": "?GetLength@TDB_StreamIDPath@@QEBAIXZ"
+      },
+      "match": {
+        "bytes": "488d4108c3cccccccccccccc",
+        "name": "?GetMatchName@TDB_StreamID@@QEBAAEBVTDB_MatchName@@XZ"
+      },
+      "name": {
+        "bytes": "488bd1488d0d26870500e961",
+        "name": "?GetName@TDB_MatchName@@QEBAPEBEXZ"
+      }
+    },
+    "path_arg": 2,
+    "ret_bytes": "9033c0488d0d8cd1",
+    "ret_rva": 24327630,
+    "scope_bytes": "48895c240848896c24184889",
+    "scope_rva": 24350384,
+    "stream_scopes": {
+      "accessors": {
+        "match": {
+          "bytes": "488d4108c3",
+          "name": "?GetMatchName@TDB_StreamBase@@QEBAAEBVTDB_MatchName@@XZ"
+        },
+        "parent": {
+          "bytes": "488b4120c3",
+          "name": "?GetParent@TDB_StreamBase@@QEBAPEBVTDB_StreamGroup@@XZ"
+        }
+      },
+      "builders": [
+        {
+          "argument": 1,
+          "bytes": "48895c24084889742410574881ec9000",
+          "call_bytes": "e85e7d0100",
+          "call_rva": 24229821,
+          "rva": 24229760
+        },
+        {
+          "argument": 2,
+          "bytes": "48895c24084889742410574883ec4048",
+          "call_bytes": "e8f3fdffff",
+          "call_rva": 24327976,
+          "rva": 24327920
+        }
+      ]
+    }
+  },
+  "parade": {
+    "class_name": ".?AVFLT_FCSeqSpec@@",
+    "kind": "flt",
+    "known_version": "24.1.0.78",
+    "path": "C:\\Program Files\\Adobe\\Adobe After Effects 2024\\Support Files\\flt.dll",
+    "sha256": "ad9c3d0595407e646224d2f17b8ba705b73c356720f5aa7a8ada6e1a14a743f9",
+    "verified_build": true,
+    "vt_rva": 851176
+  },
+  "popup_draw": {
+    "cap_offset": 24,
+    "draw_bytes": {
+      "?Draw@UI_Popup@controls@dvaui@@SAXAEBVDrawPopupParameters@23@PEAVDrawbot@drawbot@3@@Z": "488bc4488958105556574154",
+      "?Draw@UI_PopupButton@controls@dvaui@@SAXAEBVDrawPopupParameters@23@PEAVDrawbot@drawbot@3@@Z": "48895c240848897424104889"
+    },
+    "draw_exports": [
+      "?Draw@UI_Popup@controls@dvaui@@SAXAEBVDrawPopupParameters@23@PEAVDrawbot@drawbot@3@@Z",
+      "?Draw@UI_PopupButton@controls@dvaui@@SAXAEBVDrawPopupParameters@23@PEAVDrawbot@drawbot@3@@Z"
+    ],
+    "gettext_export": "?GetString@DrawPopupParameters@controls@dvaui@@QEBAAEBV?$basic_string@_WU?$char_traits@_W@std@@U?$STLAllocator@_W@allocator@dvacore@@@std@@XZ",
+    "inline_capacity": 7,
+    "kind": "dvaui_popup_paint",
+    "known_version": "24.1.0.78",
+    "len_offset": 16,
+    "module": "dvaui.dll",
+    "path": "C:\\Program Files\\Adobe\\Adobe After Effects 2024\\Support Files\\dvaui.dll",
+    "sha256": "73b072f4d49ddfcf4512e47fac7c09a282798a9a7f772b673e24e43a0852e929",
+    "text_offset": 448,
+    "verified_build": true
+  },
+  "popup_menu_error": "popup display export unavailable or ambiguous",
+  "popup_profile": {
+    "class_name": ".?AV?$TDB_DynamicEnglishDisplayName@V?$TDB_FloatStream@UTDB_ParamPopupStreamTraits@@@@@@",
+    "field_offset": 112,
+    "kind": "flt",
+    "known_version": "24.1.0.78",
+    "path": "C:\\Program Files\\Adobe\\Adobe After Effects 2024\\Support Files\\flt.dll",
+    "sha256": "ad9c3d0595407e646224d2f17b8ba705b73c356720f5aa7a8ada6e1a14a743f9",
+    "verified_build": true,
+    "vt_rva": 884368
+  },
+  "text_draw": {
+    "cap_offset": 24,
+    "draw_export": "?Draw@UI_StaticText@controls@dvaui@@SAXAEBVDrawStaticTextParameters@23@PEAVDrawbot@drawbot@3@@Z",
+    "gettext_export": "?GetTextString@DrawStaticTextParameters@controls@dvaui@@QEBAAEBV?$basic_string@_WU?$char_traits@_W@std@@U?$STLAllocator@_W@allocator@dvacore@@@std@@XZ",
+    "inline_capacity": 7,
+    "kind": "dvaui_text",
+    "known_version": "24.1.0.78",
+    "len_offset": 16,
+    "module": "dvaui.dll",
+    "path": "C:\\Program Files\\Adobe\\Adobe After Effects 2024\\Support Files\\dvaui.dll",
+    "sha256": "73b072f4d49ddfcf4512e47fac7c09a282798a9a7f772b673e24e43a0852e929",
+    "source_class": ".?AVCECStaticTextElement@internal@ecp@@",
+    "source_draw_bytes": "48895c24185556574881ec80",
+    "source_draw_export": "?UI_Draw@UI_StaticText@controls@dvaui@@MEBAXPEAVDrawbot@drawbot@3@@Z",
+    "text_offset": 256,
+    "verified_build": true
+  }
+}

@@ -1,0 +1,246 @@
+[
+  {
+    "path": "integrations/photoshop/YingPhotoshop.exe",
+    "sha256": "21666ca486fe9198e6a65aef0ed2af5bce864047041e11ce56104015fd8076b7"
+  },
+  {
+    "path": "licenses/FFmpeg-LICENSE.md",
+    "sha256": "2e1d16c72fd74e12063776371da757322f8b77589386532f4fd8634bde7de1af"
+  },
+  {
+    "path": "licenses/Panels-MIT.txt",
+    "sha256": "e5d832aaaf1b4382f1035111684a7cb186b4d89ad84a9eab9cbd4879f9902090"
+  },
+  {
+    "path": "licenses/abortcontroller-polyfill-LICENSE.txt",
+    "sha256": "c301f5d2eb20d1b285b5e2f09cd1f7ec3a70a1f1bf497ad7c37906cc18da143c"
+  },
+  {
+    "path": "licenses/core-js-LICENSE.txt",
+    "sha256": "b87653fff2d44426ab5cd4723cee3b1364dc8d35a0acdf098c54689543123bf8"
+  },
+  {
+    "path": "licenses/ffmpeg/FFmpeg-COPYING.GPLv2.txt",
+    "sha256": "8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643"
+  },
+  {
+    "path": "licenses/ffmpeg/libgcc/COPYING.RUNTIME",
+    "sha256": "9d6b43ce4d8de0c878bf16b54d8e7a10d9bd42b75178153e3af6a815bdc90f74"
+  },
+  {
+    "path": "licenses/ffmpeg/libgcc/COPYING3",
+    "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+  },
+  {
+    "path": "licenses/ffmpeg/libvpx/LICENSE",
+    "sha256": "8267348d5af1262c11d1a08de2f5afc77457755f1ac658627dd9acf71011d615"
+  },
+  {
+    "path": "licenses/ffmpeg/libvpx/PATENTS",
+    "sha256": "cc3273e0694ea5896145e0677699b53471b03ea43021ddc50e7923fbb9f5023c"
+  },
+  {
+    "path": "licenses/ffmpeg/libwinpthread/COPYING",
+    "sha256": "63263614cdd29f2f93cba85e992f041b31f9fc7b4033692f31269489a8a1b177"
+  },
+  {
+    "path": "licenses/ffmpeg/opus/COPYING",
+    "sha256": "01e1167d54a096d123cf6dfbbeb19587278845c6481d2d66d545669846079551"
+  },
+  {
+    "path": "licenses/ffmpeg/x264/COPYING",
+    "sha256": "32b1062f7da84967e7019d01ab805935caa7ab7321a7ced0e30ebe75e5df1670"
+  },
+  {
+    "path": "licenses/ffmpeg/zlib/LICENSE",
+    "sha256": "e32ff4e00d9d94930537635291da39e7e612703334bf6fde8c7f1686fe8a45a2"
+  },
+  {
+    "path": "licenses/frida-core-COPYING.txt",
+    "sha256": "5ea1544b51a28bc823b03159190d4108f9fb4f4ef912389f5137c6d295e175b2"
+  },
+  {
+    "path": "licenses/frida-core-LGPL-2.0.txt",
+    "sha256": "cc535c21133c895b56b374c8a1dc1eb948d99003ed2b47372069456b62f42b24"
+  },
+  {
+    "path": "licenses/frontend/js-tokens-LICENSE.txt",
+    "sha256": "2213d91c606205c71eb051a199478cdc2adde945893404d7f1421436dd6d5cc1"
+  },
+  {
+    "path": "licenses/frontend/loose-envify-LICENSE.txt",
+    "sha256": "4eb7543b08d955a6d23fcc224601d43ff566e775be918805e26210d7f6eb4893"
+  },
+  {
+    "path": "licenses/frontend/react-LICENSE.txt",
+    "sha256": "52412d7bc7ce4157ea628bbaacb8829e0a9cb3c58f57f99176126bc8cf2bfc85"
+  },
+  {
+    "path": "licenses/frontend/react-dom-LICENSE.txt",
+    "sha256": "52412d7bc7ce4157ea628bbaacb8829e0a9cb3c58f57f99176126bc8cf2bfc85"
+  },
+  {
+    "path": "licenses/frontend/scheduler-LICENSE.txt",
+    "sha256": "52412d7bc7ce4157ea628bbaacb8829e0a9cb3c58f57f99176126bc8cf2bfc85"
+  },
+  {
+    "path": "licenses/rust-distributed.json",
+    "sha256": "fd936115259c6fca799d005d4adab4319cdcdc2819df80a36683f5e46e7a8d77"
+  },
+  {
+    "path": "licenses/rust-licenses.txt",
+    "sha256": "42d5ce13f79f9bd2e82cc0e96ad74eba558bfb521c1d949b69fb0f8fcf04ca53"
+  },
+  {
+    "path": "runtime/drag/AeLocalizerDragFile.exe",
+    "sha256": "35a68eadaea0986ecb0e12c486321f6e07ac92465657ae7aa2d59ddc899213ef"
+  },
+  {
+    "path": "runtime/localization/concrt140.dll",
+    "sha256": "2405355f0a58067b258f8df33c327e3a3d716eaac5a3a5aebb757842d85bd376"
+  },
+  {
+    "path": "runtime/localization/licenses/gcc-COPYING.RUNTIME",
+    "sha256": "90077ba306ee9d8ed966cab1b4abd69b6e728acf08777283cc50283cd9503fa6"
+  },
+  {
+    "path": "runtime/localization/licenses/gcc-COPYING3",
+    "sha256": "0b383d5a63da644f628d99c33976ea6487ed89aaa59f0b3257992deac1171e6b"
+  },
+  {
+    "path": "runtime/localization/licenses/winpthreads-COPYING",
+    "sha256": "1c8d23063c3772b9435831410b31b51fef3d9cf2138a442dc367ef5d72239f67"
+  },
+  {
+    "path": "runtime/localization/msvcp140.dll",
+    "sha256": "0f885b509a685d2bbfa652fed26b5fb31d88fbdab0a978c641d1c7b8aa460aa9"
+  },
+  {
+    "path": "runtime/localization/msvcp140_1.dll",
+    "sha256": "bfad5aef4c63a669e3c140655cdfdf395b6c979b400a447bd5dcb65ed8826c3d"
+  },
+  {
+    "path": "runtime/localization/msvcp140_2.dll",
+    "sha256": "3ea06f0ee098b4823cb79599df3780e7f23cce52c19aac31d2a0d47efe33a5e9"
+  },
+  {
+    "path": "runtime/localization/msvcp140_atomic_wait.dll",
+    "sha256": "640b2aefced484d0368eea5bdd06addd0658a3a70a49256e560d6923b404a479"
+  },
+  {
+    "path": "runtime/localization/msvcp140_codecvt_ids.dll",
+    "sha256": "f2069a52880ec885ee7f0511186100eb7fada0411a2b4948fafea7735b878a18"
+  },
+  {
+    "path": "runtime/localization/resources/ae_host_identity.dll",
+    "sha256": "59d24a1a8a31e4e76e9e0c789d1c4f315b4f7a1952f864dc0d9c33f1404795de"
+  },
+  {
+    "path": "runtime/localization/resources/rust-portable",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "runtime/localization/vccorlib140.dll",
+    "sha256": "19839407c3fdbc824e5bce189bf68ddf8097f12ec28b757797ffa0415c144ddd"
+  },
+  {
+    "path": "runtime/localization/vcruntime140.dll",
+    "sha256": "d5e4d9a3e835fa679450145d6a7d94e36573a509317111904d9b3712c30d9066"
+  },
+  {
+    "path": "runtime/localization/vcruntime140_1.dll",
+    "sha256": "1f2d41c4aa5db0bc33ebf7b66d72943a817d7ce6cbe880502a9403823633093f"
+  },
+  {
+    "path": "runtime/localization/vcruntime140_threads.dll",
+    "sha256": "219915cf20822f34d5e7c1fdd4e21ae7f3396881096c51036225fb8f84b47afa"
+  },
+  {
+    "path": "runtime/media/avcodec-62.dll",
+    "sha256": "8c0b849c93579ba67186885c9cacc451532a25b08fa51f3f42ed07241bb78738"
+  },
+  {
+    "path": "runtime/media/avdevice-62.dll",
+    "sha256": "bcde5d972b202f65023f41aeeb7b4beb646bbe6cae3638038cb07ff11d47d808"
+  },
+  {
+    "path": "runtime/media/avfilter-11.dll",
+    "sha256": "69743ac00927b76ee6efb7d117b859bc53d515237877894b5bd69e6554a0df49"
+  },
+  {
+    "path": "runtime/media/avformat-62.dll",
+    "sha256": "22929d6bfca447f47f99ef7bed40bb8b05e7ef9395a253b56aa1e6d127aebc17"
+  },
+  {
+    "path": "runtime/media/avutil-60.dll",
+    "sha256": "8c2b24a8908b8c02066e674a72c96733c16b8e30b68919f20358dddafe5252e4"
+  },
+  {
+    "path": "runtime/media/ffmpeg.exe",
+    "sha256": "dfaa95a8e0499fd0ac0ddc17abc2478117d470385ccbdf2f705796d941818583"
+  },
+  {
+    "path": "runtime/media/ffprobe.exe",
+    "sha256": "016aaa616c08bddc9d41cf76885cbd0e7be11f6637e749da9d71e41543fa4620"
+  },
+  {
+    "path": "runtime/media/libopus-0.dll",
+    "sha256": "e747edad6bf02cf5cdcce417b95be3b7ba108f93df1b024778be5d73fa6dae39"
+  },
+  {
+    "path": "runtime/media/libvpx-1.dll",
+    "sha256": "759bb95b0cd6c75bfce910f003b26a2d95ed3c94ef1a20dcfd4c89a0569f2016"
+  },
+  {
+    "path": "runtime/media/libwinpthread-1.dll",
+    "sha256": "0cc75ab6953f748d2837226455a8fe987f9cfc451bd36388a839cd85a03fe652"
+  },
+  {
+    "path": "runtime/media/libx264-165.dll",
+    "sha256": "a58995b5af6d0fcf5d17f354bfa54bb05d99056ed167eec9c8e86a3a63478ec1"
+  },
+  {
+    "path": "runtime/media/libz-1.dll",
+    "sha256": "934103c50623302548a1cf66fbc22f0029e4eb4556343252a505e2fc005e835f"
+  },
+  {
+    "path": "runtime/media/swresample-6.dll",
+    "sha256": "0992ac06d93ffaad87a8f825d5bdebe4a17b7418728e9e5e6d9ec2e787e6916f"
+  },
+  {
+    "path": "runtime/media/swscale-9.dll",
+    "sha256": "55780d70f8fd38b480efaaabd1e27bc1958836b5d3af72d27b27048fb87733b3"
+  },
+  {
+    "path": "runtime/node/LICENSE",
+    "sha256": "5888dbb9a1d2b18f2c3e6c5f6af1b39de658372b402a0577b002777f14c62ace"
+  },
+  {
+    "path": "runtime/node/node.exe",
+    "sha256": "ba4e6d110e8c1592a1ecd390f6b05f3da124b13871a5be62b341a07a853c6c32"
+  },
+  {
+    "path": "runtime/quick-effects/AeLocalizerQuickEffects.exe",
+    "sha256": "90de45b18c70c4716c4f5946a5862c18b9098d5ff641a6cec9d549cee9d6a213"
+  },
+  {
+    "path": "runtime/quick-effects/LICENSE.txt",
+    "sha256": "0af8f1b807512aae39c2ac1aa4d0cae65cabecb6fd554b8439a5162a0d6eca55"
+  },
+  {
+    "path": "runtime/quick-effects/NOTICE.txt",
+    "sha256": "106423785c5b7eba0a8e61d1837f2132e9c828e20ad530f565d981c1df60dd90"
+  },
+  {
+    "path": "runtime/tutorial-browser/AeLocalizerTutorialBrowser.exe",
+    "sha256": "186e452ba737b5fe4c7a14a03c0c87bd84c2ff360dccdb1645a8695b66ddbbec"
+  },
+  {
+    "path": "runtime/tutorial-browser/LICENSE.txt",
+    "sha256": "0af8f1b807512aae39c2ac1aa4d0cae65cabecb6fd554b8439a5162a0d6eca55"
+  },
+  {
+    "path": "runtime/tutorial-browser/NOTICE.txt",
+    "sha256": "106423785c5b7eba0a8e61d1837f2132e9c828e20ad530f565d981c1df60dd90"
+  }
+]

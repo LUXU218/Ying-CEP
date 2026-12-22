@@ -1,0 +1,41 @@
+import { Palette } from "std-widgets.slint";
+
+export global Theme {
+    in property <string> mode: "system";
+    in property <string> accent-key: "blue";
+    in property <string> font-family: "Microsoft YaHei UI";
+    in property <string> font-scale: "normal";
+    in property <string> density: "normal";
+    in property <bool> reduce-motion: false;
+    in property <float> plate: 0.85;
+    in property <bool> wallpaper: false;
+    in property <color> text-custom: transparent;
+
+    out property <bool> dark: mode == "dark" || (mode == "system" && Palette.color-scheme == ColorScheme.dark);
+    out property <color> bg: dark ? #161616 : #ffffff;
+    out property <color> chrome: dark ? #111111 : #fafafa;
+    out property <color> surface: dark ? #1b1b1b : #ffffff;
+    out property <color> surface-alt: dark ? #242424 : #f5f5f5;
+    out property <color> hover: dark ? #292929 : #f4f4f4;
+    out property <color> selection: dark ? #303030 : #ebebeb;
+    out property <color> text: text-custom == transparent ? (dark ? #f5f5f5 : #262626) : text-custom;
+    out property <color> muted: dark ? #b4b4b4 : #626262;
+    out property <color> border: dark ? #363636 : #e4e4e4;
+    out property <color> accent: {
+        if (accent-key == "violet") { return dark ? #a78bfa : #7c3aed; }
+        if (accent-key == "teal") { return dark ? #2dd4bf : #0f766e; }
+        if (accent-key == "amber") { return dark ? #f5ae31 : #b45309; }
+        if (accent-key == "rose") { return dark ? #f472b6 : #be185d; }
+        if (accent-key == "slate") { return dark ? #94a3b8 : #475569; }
+        return dark ? #5b93ff : #2563eb;
+    }
+    out property <color> accent-text: dark ? #111111 : #ffffff;
+    out property <color> success: dark ? #6ee7b7 : #047857;
+    out property <color> warning: dark ? #fcd34d : #92400e;
+    out property <color> danger: dark ? #fca5a5 : #b91c1c;
+    out property <length> small: font-scale == "large" ? 13px : 12px;
+    out property <length> body: font-scale == "large" ? 15px : font-scale == "small" ? 12px : 13px;
+    out property <length> heading: font-scale == "large" ? 22px : font-scale == "small" ? 18px : 20px;
+    out property <length> gap: density == "compact" ? 8px : density == "relaxed" ? 16px : 12px;
+    out property <length> row-height: density == "compact" ? 42px : density == "relaxed" ? 58px : 50px;
+}

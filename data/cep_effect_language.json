@@ -1,0 +1,12 @@
+{
+  "com.FXHOME.HitFilm.ColorDifferenceKey": {
+    "com.FXHOME.HitFilm.ColorDifferenceKey-0001": {
+      "param": { "Screen Color": "背景色" },
+      "enum": { "Red": "红", "Green": "绿", "Blue": "蓝" }
+    },
+    "com.FXHOME.HitFilm.ColorDifferenceKey-0002": { "param": { "Min": "最小值" } },
+    "com.FXHOME.HitFilm.ColorDifferenceKey-0003": { "param": { "Max": "最大值" } },
+    "com.FXHOME.HitFilm.ColorDifferenceKey-0004": { "param": { "Gamma": "伽马" } },
+    "com.FXHOME.HitFilm.ColorDifferenceKey-0005": { "param": { "View Matte": "查看遮罩" } }
+  }
+}

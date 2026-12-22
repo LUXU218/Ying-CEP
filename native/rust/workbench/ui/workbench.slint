@@ -1,0 +1,482 @@
+import { AboutSlint, Button, CheckBox, ComboBox, LineEdit, ListView, Palette, ScrollView } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { AppearanceSurface, GlassPanel } from "appearance.slint";
+import { CapturePage } from "pages/capture.slint";
+import { NamesPage } from "pages/names.slint";
+import { PanelsPage } from "pages/panels.slint";
+import { SettingsPage } from "pages/settings.slint";
+import { TranslationPage } from "pages/translation.slint";
+
+export { Theme } from "theme.slint";
+export { Palette } from "std-widgets.slint";
+
+export struct PluginRow {
+    id: string,
+    label: string,
+    vendor: string,
+    files: int,
+    effects: int,
+    selected: bool,
+    builtin: bool,
+}
+
+export global WorkbenchApi {
+    callback request(string, string);
+    callback pick-file(string, bool, string, string);
+    in property <string> file-tag;
+    in property <string> file-path;
+}
+
+component NavigationButton inherits Rectangle {
+    in property <string> title;
+    in property <string> icon;
+    in property <bool> selected;
+    callback activate();
+    min-height: 40px;
+    border-radius: 7px;
+    background: selected ? Theme.selection : touch.has-hover ? Theme.hover : transparent;
+    border-width: keyboard.has-focus ? 2px : 0px;
+    border-color: Theme.accent;
+    accessible-role: button;
+    accessible-label: title;
+    accessible-action-default => { root.activate(); }
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 8px;
+        spacing: 10px;
+        Text {
+            text: root.icon;
+            font-family: "Segoe MDL2 Assets";
+            font-size: 14px;
+            color: root.selected ? Theme.accent : Theme.muted;
+            vertical-alignment: center;
+            min-width: 19px;
+        }
+        Text {
+            text: root.title;
+            color: Theme.text;
+            font-size: Theme.body;
+            font-weight: root.selected ? 600 : 400;
+            vertical-alignment: center;
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { keyboard.focus(); root.activate(); }
+    }
+    keyboard := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Return || event.text == " ") {
+                root.activate();
+                return accept;
+            }
+            return reject;
+        }
+    }
+}
+
+component SidebarLabel inherits Text {
+    font-size: Theme.small;
+    color: Theme.muted;
+    vertical-alignment: center;
+    min-height: 24px;
+}
+
+export component Workbench inherits Window {
+    title: "AeLocalizer · 映";
+    preferred-width: 1180px;
+    preferred-height: 760px;
+    min-width: 840px;
+    min-height: 500px;
+    default-font-family: Theme.font-family;
+    default-font-size: Theme.body;
+    background: Theme.bg;
+
+    init => {
+        AppearanceSurface.viewport-width = root.width;
+        AppearanceSurface.viewport-height = root.height;
+    }
+    changed width => { AppearanceSurface.viewport-width = root.width; }
+    changed height => { AppearanceSurface.viewport-height = root.height; }
+
+    in-out property <int> route: 0;
+    in-out property <bool> about-open;
+    in property <[PluginRow]> plugins;
+    in property <[string]> versions;
+    in property <int> version-index: -1;
+    in property <int> selected-count;
+    in property <int> selected-files;
+    in property <bool> scanned;
+    in property <bool> scanning;
+    in property <bool> service-ready;
+    in property <bool> service-busy;
+    in property <string> host-text: "运行 AE：未检测";
+    in property <string> app-version;
+    in property <string> notice;
+    in-out property <string> confirmation;
+    in property <bool> notice-error;
+    in property <bool> tray-available;
+    in property <bool> engine-available;
+    in property <bool> engine-running;
+    in property <bool> engine-confirmed;
+    in property <bool> engine-starting;
+    in property <bool> engine-stopping;
+    in property <bool> engine-busy;
+    in property <bool> effect-enabled;
+    in property <bool> language-enabled;
+    in property <string> engine-summary: "汉化引擎未启动";
+    in property <string> effect-status;
+    in property <string> language-status;
+    in property <string> profile-directory;
+    in property <bool> fixer-installed;
+    in property <image> background-frame;
+    in property <string> background-fit: "cover";
+    in property <float> background-dim: 0.22;
+
+    callback navigate(int);
+    callback search-plugins(string);
+    callback toggle-plugin(string);
+    callback select-plugins(bool);
+    callback choose-version(string);
+    callback scan-plugins();
+    callback start-engine();
+    callback stop-engine();
+    callback channel-toggle(string, bool);
+    callback engine-action(string);
+    callback hide-workbench();
+    callback picker-settings();
+    callback close-workbench();
+    callback dismiss-notice();
+    callback confirm-rescue();
+
+    public function apply-theme(mode: string) {
+        Theme.mode = mode;
+        Palette.color-scheme = mode == "dark" ? ColorScheme.dark
+            : mode == "light" ? ColorScheme.light : ColorScheme.unknown;
+    }
+
+    function go-to(page: int) {
+        root.about-open = false;
+        root.route = page;
+        root.navigate(page);
+    }
+
+    if Theme.wallpaper: Image {
+        width: 100%; height: 100%;
+        source: root.background-frame;
+        image-fit: root.background-fit == "contain" ? contain : cover;
+    }
+    if Theme.wallpaper: Rectangle {
+        width: 100%; height: 100%;
+        background: #000000;
+        opacity: root.background-dim;
+    }
+    VerticalLayout {
+        GlassPanel {
+            min-height: 54px;
+            tint: Theme.chrome;
+            tint-opacity: 0.84;
+            border-radius: 0px;
+            HorizontalLayout {
+                padding-left: 16px;
+                padding-right: 16px;
+                spacing: 10px;
+                Rectangle {
+                    width: 28px;
+                    height: 28px;
+                    y: (parent.height - self.height) / 2;
+                    border-radius: 7px;
+                    background: Theme.text;
+                    Text { text: "映"; font-size: 15px; font-weight: 700; color: Theme.chrome; horizontal-alignment: center; vertical-alignment: center; }
+                }
+                Text { text: "AeLocalizer"; color: Theme.text; font-size: 15px; font-weight: 650; vertical-alignment: center; }
+                Rectangle { horizontal-stretch: 1; }
+                Button {
+                    text: "快速找效果";
+                    min-height: 34px;
+                    enabled: root.service-ready;
+                    clicked => { root.picker-settings(); }
+                }
+                if root.tray-available: Button {
+                    text: "转入后台";
+                    min-height: 34px;
+                    enabled: root.engine-confirmed && !root.engine-busy;
+                    clicked => { root.hide-workbench(); }
+                }
+            }
+        }
+        Rectangle { height: 1px; background: Theme.border; }
+        HorizontalLayout {
+            GlassPanel {
+                width: 174px;
+                tint: Theme.chrome;
+                tint-opacity: 0.84;
+                border-radius: 0px;
+                VerticalLayout {
+                    padding: 12px;
+                    spacing: 4px;
+                    SidebarLabel { text: "工作区"; }
+                    NavigationButton { title: "插件翻译"; icon: "\u{e8c1}"; selected: root.route == 0 && !root.about-open; activate => { root.go-to(0); } }
+                    NavigationButton { title: "效果名称"; icon: "\u{e8ec}"; selected: root.route == 1 && !root.about-open; activate => { root.go-to(1); } }
+                    NavigationButton { title: "词条补录"; icon: "\u{e70f}"; selected: root.route == 3 && !root.about-open; activate => { root.go-to(3); } }
+                    NavigationButton { title: "面板与脚本"; icon: "\u{e943}"; selected: root.route == 5 && !root.about-open; activate => { root.go-to(5); } }
+                    Rectangle { height: 8px; }
+                    SidebarLabel { text: "管理"; }
+                    NavigationButton { title: "汉化引擎"; icon: "\u{e950}"; selected: root.route == 2 && !root.about-open; activate => { root.go-to(2); } }
+                    NavigationButton { title: "设置"; icon: "\u{e713}"; selected: root.route == 4 && !root.about-open; activate => { root.go-to(4); } }
+                    Rectangle { vertical-stretch: 1; }
+                    NavigationButton { title: "关于"; icon: "\u{e946}"; selected: root.about-open; activate => { root.about-open = !root.about-open; } }
+                }
+            }
+            Rectangle { width: 1px; background: Theme.border; }
+            Rectangle {
+                horizontal-stretch: 1;
+                VerticalLayout {
+                    padding: 20px;
+                    spacing: Theme.gap;
+                    HorizontalLayout {
+                        min-height: 38px;
+                        spacing: 8px;
+                        Text {
+                            text: root.about-open ? "关于 AeLocalizer" : root.route == 0 ? "翻译工作台"
+                                : root.route == 1 ? "效果名称" : root.route == 2 ? "汉化引擎"
+                                : root.route == 3 ? "词条补录" : root.route == 4 ? "设置" : "面板与脚本";
+                            font-size: Theme.heading;
+                            font-weight: 650;
+                            color: Theme.text;
+                            vertical-alignment: center;
+                            horizontal-stretch: 1;
+                        }
+                        if root.route == 0 && !root.about-open: ComboBox {
+                            min-width: 112px;
+                            model: root.versions;
+                            current-index: root.version-index;
+                            enabled: root.service-ready && root.versions.length > 0;
+                            selected(version) => { root.choose-version(version); }
+                        }
+                        if root.route == 0 && !root.about-open: Button {
+                            text: root.scanning ? "扫描中…" : "扫描";
+                            enabled: root.service-ready && !root.scanning && root.version-index >= 0;
+                            clicked => { root.scan-plugins(); }
+                        }
+                    }
+                    if root.about-open: VerticalLayout {
+                        alignment: start;
+                        spacing: 12px;
+                        Text { text: root.app-version == "" ? "AeLocalizer · 映" : "AeLocalizer · 映 " + root.app-version; color: Theme.text; }
+                        AboutSlint { min-width: 256px; }
+                    }
+                    if root.route == 0 && !root.about-open: HorizontalLayout {
+                        spacing: Theme.gap;
+                        GlassPanel {
+                            min-width: 242px;
+                            preferred-width: 318px;
+                            horizontal-stretch: 0;
+                            border-width: 1px;
+                            border-color: Theme.border;
+                            VerticalLayout {
+                                padding: 12px;
+                                spacing: 8px;
+                                HorizontalLayout {
+                                    height: 32px;
+                                    spacing: 8px;
+                                    Text { text: "插件"; color: Theme.text; font-weight: 650; horizontal-stretch: 1; vertical-alignment: center; }
+                                    Button { text: "全选第三方"; enabled: root.scanned; clicked => { root.select-plugins(true); } }
+                                    Button { text: "清空"; enabled: root.selected-count > 0; clicked => { root.select-plugins(false); } }
+                                }
+                                LineEdit {
+                                    height: 32px;
+                                    placeholder-text: "搜索插件或厂商";
+                                    accessible-label: "搜索插件或厂商";
+                                    font-family: Theme.font-family;
+                                    edited(text) => { root.search-plugins(text); }
+                                }
+                                Rectangle { height: 1px; background: Theme.border; }
+                                if root.plugins.length == 0: Text {
+                                    text: root.scanning ? "正在扫描插件…" : root.scanned ? "没有匹配的插件" : "扫描 After Effects 插件后开始";
+                                    color: Theme.muted;
+                                    vertical-alignment: center;
+                                    horizontal-alignment: center;
+                                    vertical-stretch: 1;
+                                }
+                                if root.plugins.length > 0: ListView {
+                                    vertical-stretch: 1;
+                                    for plugin in root.plugins: Rectangle {
+                                        height: Theme.row-height;
+                                        border-radius: 5px;
+                                        background: plugin.selected ? Theme.selection : transparent;
+                                        HorizontalLayout {
+                                            padding-left: 8px;
+                                            padding-right: 10px;
+                                            spacing: 10px;
+                                            CheckBox {
+                                                checked: plugin.selected;
+                                                accessible-label: plugin.label;
+                                                enabled: root.service-ready;
+                                                toggled => { root.toggle-plugin(plugin.id); }
+                                            }
+                                            VerticalLayout {
+                                                alignment: center;
+                                                spacing: 2px;
+                                                horizontal-stretch: 1;
+                                                Text { text: plugin.label; color: Theme.text; overflow: elide; }
+                                                if plugin.vendor != "": Text { text: plugin.vendor; color: Theme.muted; font-size: Theme.small; overflow: elide; }
+                                            }
+                                            Text { text: plugin.files + " 文件"; font-size: Theme.small; color: Theme.muted; vertical-alignment: center; }
+                                            Text { text: plugin.effects + " 效果"; font-size: Theme.small; color: Theme.muted; vertical-alignment: center; }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        TranslationPage {
+                            ready: root.service-ready;
+                            has-plugins: root.selected-count > 0;
+                        }
+                    }
+                    if root.route == 2 && !root.about-open: ScrollView {
+                        VerticalLayout {
+                            width: 100%;
+                            spacing: Theme.gap;
+                            GlassPanel {
+                                border-width: 1px;
+                                border-color: Theme.border;
+                                VerticalLayout {
+                                    padding: 16px;
+                                    spacing: 12px;
+                                    Text { text: "运行状态"; color: Theme.text; font-weight: 650; }
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        Rectangle {
+                                            width: 7px; height: 7px; border-radius: 4px;
+                                            background: root.engine-confirmed ? Theme.success : root.engine-busy ? Theme.warning : Theme.muted;
+                                        }
+                                        Text { text: root.engine-summary; color: Theme.text; wrap: word-wrap; horizontal-stretch: 1; }
+                                    }
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        Rectangle { horizontal-stretch: 1; }
+                                        Button { text: "打开日志"; enabled: root.service-ready; clicked => { root.engine-action("open-engine-log"); } }
+                                        Button { text: "停止引擎"; enabled: (root.engine-running || root.engine-starting) && !root.engine-stopping; clicked => { root.stop-engine(); } }
+                                        Button {
+                                            text: root.engine-running ? "重启引擎" : "启动引擎";
+                                            primary: true;
+                                            enabled: root.service-ready && root.engine-available && !root.engine-busy;
+                                            clicked => { root.start-engine(); }
+                                        }
+                                    }
+                                }
+                            }
+                            GlassPanel {
+                                border-width: 1px;
+                                border-color: Theme.border;
+                                VerticalLayout {
+                                    padding: 16px;
+                                    spacing: 12px;
+                                    Text { text: "汉化通道"; color: Theme.text; font-weight: 650; }
+                                    HorizontalLayout {
+                                        spacing: 12px;
+                                        CheckBox { text: "效果名"; checked: root.effect-enabled; enabled: root.scanned && !root.engine-stopping; toggled => { root.channel-toggle("effect", self.checked); } }
+                                        Text { text: root.effect-status; color: Theme.muted; vertical-alignment: center; horizontal-stretch: 1; }
+                                    }
+                                    HorizontalLayout {
+                                        spacing: 12px;
+                                        CheckBox { text: "参数名与下拉值"; checked: root.language-enabled; enabled: root.scanned && !root.engine-stopping; toggled => { root.channel-toggle("lang", self.checked); } }
+                                        Text { text: root.language-status; color: Theme.muted; vertical-alignment: center; horizontal-stretch: 1; }
+                                    }
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        Button { text: "启动 After Effects"; enabled: root.version-index >= 0; clicked => { root.engine-action("engine-launch"); } }
+                                        Button { text: "勾选第三方插件并开启通道"; enabled: root.scanned; clicked => { root.engine-action("engine-enable-selection"); } }
+                                    }
+                                }
+                            }
+                            GlassPanel {
+                                border-width: 1px;
+                                border-color: Theme.border;
+                                VerticalLayout {
+                                    padding: 16px;
+                                    spacing: 12px;
+                                    Text { text: "兼容性与救援"; color: Theme.text; font-weight: 650; }
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        Button { text: root.fixer-installed ? "移除 UTF-8 修复层" : "安装 UTF-8 修复层"; enabled: root.version-index >= 0 && !root.engine-busy; clicked => { root.engine-action(root.fixer-installed ? "engine-fixer-remove" : "engine-fixer-install"); } }
+                                        Button { text: "重新信任"; enabled: root.version-index >= 0 && !root.engine-busy; clicked => { root.engine-action("engine-retrust"); } }
+                                        Button { text: "关闭 AE 对话框"; enabled: root.service-ready; clicked => { root.engine-action("engine-dismiss-dialogs"); } }
+                                        Button { text: "停止并结束 AE"; enabled: root.service-ready && !root.engine-busy; clicked => { root.engine-action("engine-rescue-target"); } }
+                                    }
+                                    if root.profile-directory != "": Text { text: "当前配置目录  " + root.profile-directory; color: Theme.muted; font-size: Theme.small; wrap: word-wrap; }
+                                }
+                            }
+                        }
+                    }
+                    if root.route == 3 && !root.about-open: CapturePage {
+                        ready: root.service-ready;
+                    }
+                    if root.route == 1 && !root.about-open: NamesPage {}
+                    if root.route == 4 && !root.about-open: SettingsPage { ready: root.service-ready; }
+                    if root.route == 5 && !root.about-open: PanelsPage {
+                        ready: root.service-ready;
+                        file-tag: WorkbenchApi.file-tag;
+                        file-path: WorkbenchApi.file-path;
+                    }
+                }
+            }
+        }
+        if root.notice != "": Rectangle {
+            min-height: 36px;
+            background: Theme.surface-alt;
+            HorizontalLayout {
+                padding-left: 16px;
+                padding-right: 12px;
+                spacing: 10px;
+                Text { text: root.notice; color: root.notice-error ? Theme.danger : Theme.text; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+                Button { text: "关闭提示"; clicked => { root.dismiss-notice(); } }
+            }
+        }
+        Rectangle { height: 1px; background: Theme.border; }
+        Rectangle {
+            min-height: 30px;
+            background: Theme.wallpaper ? Theme.chrome.with-alpha(0.84) : Theme.chrome;
+            HorizontalLayout {
+                padding-left: 16px;
+                padding-right: 16px;
+                spacing: 14px;
+                Text {
+                    text: root.scanning ? "正在扫描插件…" : !root.service-ready ? "连接工作台服务…" : root.engine-busy ? root.engine-summary : "就绪";
+                    color: Theme.muted; font-size: Theme.small; vertical-alignment: center; horizontal-stretch: 1; overflow: elide;
+                }
+                Text { text: root.selected-count + " 组已选"; color: Theme.muted; font-size: Theme.small; vertical-alignment: center; }
+                Text { text: root.selected-files + " 个文件"; color: Theme.muted; font-size: Theme.small; vertical-alignment: center; }
+                Text { text: root.host-text; color: Theme.text; font-size: Theme.small; vertical-alignment: center; }
+            }
+        }
+    }
+    if root.confirmation != "": Rectangle {
+        width: 100%; height: 100%;
+        background: #00000070;
+        TouchArea {}
+        Rectangle {
+            width: Math.min(540px, parent.width - 40px);
+            height: confirm-layout.preferred-height;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            background: Theme.surface;
+            border-color: Theme.border;
+            border-width: 1px;
+            border-radius: 12px;
+            confirm-layout := VerticalLayout {
+                padding: 20px;
+                spacing: 14px;
+                Text { text: "停止并结束 AE"; color: Theme.text; font-weight: 650; }
+                Text { text: root.confirmation; color: Theme.text; wrap: word-wrap; }
+                HorizontalLayout {
+                    spacing: 8px;
+                    Rectangle { horizontal-stretch: 1; }
+                    Button { text: "取消"; clicked => { root.confirmation = ""; } }
+                    Button { text: "停止并结束"; clicked => { root.confirm-rescue(); root.confirmation = ""; } }
+                }
+            }
+        }
+    }
+}

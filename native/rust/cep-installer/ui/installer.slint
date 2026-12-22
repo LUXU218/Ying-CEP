@@ -1,0 +1,728 @@
+import { Palette, ScrollView } from "std-widgets.slint";
+
+export struct DriveItem {
+    letter: string, folder: string, free-text: string, fs-name: string, recommended: bool, blocked: bool,
+}
+export struct FeatureCard {
+    id: string, name: string, summary: string, size-text: string, hardware-hint: string,
+    selected: bool, installed: bool, cuda-enhanced: bool,
+}
+
+component Heading inherits Text {
+    color: #f4f5fb; font-size: 14px; font-weight: 700; vertical-alignment: center;
+}
+component Note inherits Text {
+    color: #888eab; font-size: 12px; wrap: word-wrap; vertical-alignment: center;
+}
+component Detail inherits Text {
+    color: #8288a6; font-size: 11.5px; overflow: elide; vertical-alignment: center;
+}
+component Row inherits HorizontalLayout {
+    spacing: 8px; alignment: space-between;
+}
+component Panel inherits Rectangle {
+    in property <length> inset: 16px;
+    in property <length> gap: 10px;
+    border-radius: 12px; background: #141622; border-width: 1px; border-color: #23263a;
+    VerticalLayout { padding: root.inset; spacing: root.gap; alignment: start; @children }
+}
+component Page inherits ScrollView {
+    vertical-stretch: 1; content-width: self.visible-width;
+    VerticalLayout { padding: 20px; spacing: 14px; alignment: start; @children }
+}
+
+component Action inherits Rectangle {
+    in property <string> text;
+    in property <bool> enabled: true;
+    in property <bool> danger;
+    in property <bool> compact;
+    in property <bool> primary;
+    callback clicked();
+
+    horizontal-stretch: 0;
+    height: compact ? 26px : primary ? 36px : 34px;
+    border-radius: compact ? 6px : primary ? 9px : 8px;
+    opacity: enabled ? 1 : 0.45;
+    background: primary ? (!enabled ? #373152
+        : touch.pressed ? @linear-gradient(135deg, #6d4aff 0%, #5835e5 100%)
+        : touch.has-hover ? @linear-gradient(135deg, #a78bfa 0%, #7d5cff 100%)
+        : @linear-gradient(135deg, #8b5cf6 0%, #6d4aff 100%))
+        : danger ? (touch.pressed ? #5c1f2c : touch.has-hover ? #4b1a25 : #36151d)
+        : (touch.pressed ? #2a2e45 : touch.has-hover ? #24283c : #1b1e2e);
+    border-width: 1px;
+    border-color: primary ? (enabled ? #a98dff55 : #484266)
+        : danger ? (touch.has-hover ? #f87171 : #7f2f3f) : (touch.has-hover ? #454b6e : #2d3149);
+    HorizontalLayout {
+        padding-left: compact ? 10px : primary ? 18px : 14px;
+        padding-right: self.padding-left;
+        alignment: center;
+        Heading {
+            text: root.text; color: primary ? #fff : danger ? #fda4af : #dce0f4;
+            font-size: compact ? 11.5px : primary ? 13px : 12.5px;
+            font-weight: primary ? 700 : 600; horizontal-alignment: center;
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled; mouse-cursor: root.enabled ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+}
+component Primary inherits Action { primary: true; }
+
+component StoragePath inherits HorizontalLayout {
+    in property <string> label;
+    in property <string> path;
+    callback open();
+    spacing: 10px;
+    Heading { text: root.label; font-size: 12px; width: 72px; }
+    Note { text: root.path; horizontal-stretch: 1; color: #bdc4e1; }
+    Action { text: "打开"; compact: true; clicked => { root.open(); } }
+}
+
+component Tab inherits Rectangle {
+    in property <string> text;
+    in property <bool> active;
+    callback clicked();
+    horizontal-stretch: 0; height: 30px; border-radius: 7px;
+    background: active ? #2a2447 : (touch.has-hover ? #1d2030 : transparent);
+    border-width: active ? 1px : 0px; border-color: #7c5ef080;
+    HorizontalLayout {
+        padding-left: 13px; padding-right: 13px; alignment: center;
+        Heading {
+            text: root.text; font-size: 12px; font-weight: active ? 700 : 500;
+            color: active ? #e9dfff : (touch.has-hover ? #e2e5f5 : #9197b5);
+        }
+    }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+component Check inherits Rectangle {
+    in-out property <bool> checked;
+    in property <string> label;
+    callback toggled(bool);
+    horizontal-stretch: 0; min-width: 18px; min-height: label == "" ? 18px : 22px;
+    HorizontalLayout {
+        spacing: label == "" ? 0px : 8px; alignment: start;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 18px; height: 18px; border-radius: 5px;
+                background: checked ? #7c5ef0 : (touch.has-hover ? #25293e : #161824);
+                border-width: 1.5px; border-color: checked ? #a78bfa : (touch.has-hover ? #6c7296 : #3b405c);
+                if checked : Path {
+                    width: 18px; height: 18px; x: 0px; y: 0px;
+                    viewbox-width: 18; viewbox-height: 18; stroke-width: 2px; stroke: #fff;
+                    commands: "M4 9 L8 13 L14 5";
+                }
+            }
+        }
+        if label != "" : Note { text: root.label; color: #d2d6eb; }
+    }
+    // 无标签时由整张功能卡片处理点击。
+    touch := TouchArea {
+        enabled: root.label != ""; width: self.enabled ? 100% : 0%; mouse-cursor: pointer;
+        clicked => { root.checked = !root.checked; root.toggled(root.checked); }
+    }
+}
+
+component Switch inherits Rectangle {
+    in property <bool> checked;
+    callback toggled(bool);
+    width: 42px; height: 22px; border-radius: 11px;
+    background: checked ? #7c5ef0 : #2a2e42;
+    border-width: 1px; border-color: checked ? #a78bfa : #3d425e;
+    Rectangle {
+        width: 16px; height: 16px; border-radius: 8px;
+        x: root.checked ? 22px : 3px; y: 2px; background: #fff;
+        animate x { duration: 140ms; easing: ease-out; }
+    }
+    TouchArea { mouse-cursor: pointer; clicked => { root.toggled(!root.checked); } }
+}
+
+component FolderInput inherits Rectangle {
+    in-out property <string> text;
+    in property <string> placeholder;
+    callback edited(string);
+    height: 34px; border-radius: 8px; background: #0d0e16; horizontal-stretch: 1;
+    border-width: 1px; border-color: input.has-focus ? #8b5cf6 : #2a2e45; clip: true;
+    HorizontalLayout {
+        padding-left: 11px; padding-right: 11px;
+        input := TextInput {
+            text <=> root.text; color: #eef0fa; font-size: 12.5px;
+            vertical-alignment: center; single-line: true;
+            selection-background-color: #6d4aff88; selection-foreground-color: #fff;
+            edited => { root.edited(self.text); }
+        }
+    }
+    if root.text == "" : Detail {
+        x: 11px; width: parent.width - 22px; height: parent.height;
+        text: root.placeholder; color: #5b607a; font-size: 12.5px;
+    }
+}
+
+component Pill inherits Rectangle {
+    in property <string> text;
+    in property <bool> compact;
+    in property <bool> blue;
+    in property <bool> purple;
+    horizontal-stretch: 0; height: compact ? 20px : 24px; border-radius: self.height / 2;
+    background: blue ? #1a2038 : purple ? #231c3d : #151724;
+    border-width: 1px; border-color: blue ? #354d7b : purple ? #55429e : #25293e;
+    HorizontalLayout {
+        padding-left: compact ? 8px : 10px; padding-right: self.padding-left;
+        Detail {
+            text: root.text; color: blue ? #aac9ff : purple ? #d6c6ff : #d4d8ed;
+            font-size: compact ? 10.5px : 11.5px; font-weight: compact ? 600 : 500;
+        }
+    }
+}
+
+component Stat inherits Panel {
+    in property <string> label;
+    in property <string> value;
+    in property <color> accent;
+    border-radius: 9px; background: #10121c; border-color: #22263a;
+    horizontal-stretch: 1; height: 66px; inset: 12px; gap: 3px;
+    Detail { text: root.label; }
+    Heading { text: root.value; color: root.accent; font-size: 17px; }
+}
+
+component Drive inherits Rectangle {
+    in property <DriveItem> data;
+    in property <bool> selected;
+    callback clicked();
+    height: 34px; border-radius: 8px; horizontal-stretch: 1;
+    background: selected ? #241d42 : data.blocked ? #1c161d : touch.has-hover ? #1e2133 : #181b29;
+    border-width: 1px;
+    border-color: selected ? #8b5cf6 : data.blocked ? #592b36 : touch.has-hover ? #3b405e : #262a40;
+    HorizontalLayout {
+        padding-left: 10px; padding-right: 10px; spacing: 6px; alignment: center;
+        Heading {
+            text: data.letter + ":"; color: data.blocked ? #7d6770 : selected ? #e9dfff : #f2f4fc;
+            font-size: 12.5px;
+        }
+        Detail {
+            text: data.blocked ? data.fs-name + " 不支持" : "剩 " + data.free-text + (data.recommended ? " · 推荐" : "");
+            color: data.blocked ? #f87171 : data.recommended ? #aac9ff : selected ? #c4b5fd : #9097b5;
+        }
+    }
+    touch := TouchArea {
+        enabled: !data.blocked; mouse-cursor: data.blocked ? default : pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component Feature inherits Rectangle {
+    in property <FeatureCard> data;
+    callback toggle();
+    callback remove();
+    border-radius: 9px; border-width: 1px;
+    background: data.selected ? (touch.has-hover ? #211f38 : #1c1a30) : (touch.has-hover ? #181b2a : #10121c);
+    border-color: data.selected ? #7c5ef0aa : (touch.has-hover ? #323752 : #1f2336);
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.toggle(); } }
+    HorizontalLayout {
+        padding: 9px; padding-left: 12px; padding-right: 12px; spacing: 11px;
+        VerticalLayout { alignment: center; Check { checked: data.selected; } }
+        VerticalLayout {
+            horizontal-stretch: 1; spacing: 2px;
+            HorizontalLayout {
+                alignment: start; spacing: 6px;
+                Heading { text: data.name; font-size: 12.5px; }
+                if data.installed : Pill { text: "已安装"; compact: true; blue: true; }
+                if data.cuda-enhanced : Pill { text: "CUDA 加速"; compact: true; purple: true; }
+            }
+            Detail { text: data.summary + (data.hardware-hint == "" ? "" : " · " + data.hardware-hint); }
+        }
+        Heading { text: data.size-text; font-size: 12px; color: data.selected ? #e5dbff : #a2a8c4; }
+        if data.installed : VerticalLayout {
+            alignment: center;
+            Action { text: "卸载"; compact: true; danger: true; clicked => { root.remove(); } }
+        }
+    }
+}
+
+export component InstallerWindow inherits Window {
+    title: "AeLocalizer · 映 安装与模型管理器";
+    preferred-width: 960px;
+    preferred-height: 748px;
+    min-width: 840px;
+    min-height: 620px;
+    background: #0c0d14;
+    default-font-family: "Microsoft YaHei UI";
+
+    init => {
+        Palette.color-scheme = ColorScheme.dark;
+    }
+
+    // 页面索引: 0=安装与模型选择, 1=进度执行, 2=完成与3步指引, 3=空间/换盘/清缓存, 4=体检与卸载
+    in-out property <int> active-page: 0;
+    in property <bool> already-installed;
+    in property <bool> storage-available;
+    in property <string> app-version;
+    in property <string> catalog-source-hint: "多源在线清单";
+    in property <string> cep-dir-display;
+
+    // 环境体检
+    in property <bool> ae-running;
+    in property <string> ae-summary: "正在检测 AE…";
+    in property <string> ae-path-display;
+    in property <string> gpu-summary: "检测显卡中…";
+    in property <bool> has-nvidia;
+    in property <string> vc-summary: "检查 VC++…";
+    in property <string> ae-pref-hint;
+
+    // 路径与防呆校验
+    in property <string> selected-drive;
+    in property <[DriveItem]> drives;
+    in-out property <string> data-root-input: "";
+    in property <bool> path-ok;
+    in property <bool> catalog-ready;
+    in property <bool> path-has-warning;
+    in property <string> path-feedback;
+    in property <string> suggested-short-path;
+
+    // 功能包勾选
+    in property <bool> enable-cuda;
+    in property <bool> offers-cuda;
+    in property <[FeatureCard]> features;
+    in property <string> plan-summary;
+    in property <string> offline-source-text: "未选择本地离线包";
+    in property <bool> has-offline-source;
+    in-out property <bool> keep-archives: false;
+
+    // 进度页
+    in property <float> progress-value: 0.0;
+    in property <string> progress-stage: "准备中…";
+    in property <string> progress-detail;
+    in property <string> progress-speed;
+    in property <string> progress-eta;
+    in property <bool> transfer-paused;
+    in property <bool> transfer-cancellable: true;
+
+    // 完成页 / 全局反馈
+    in property <string> result-title: "安装已完成";
+    in property <string> result-summary;
+    in-out property <string> toast-message: "";
+    in property <bool> toast-is-error;
+
+    // 管理中心：空间 / 换盘 / 清缓存
+    in property <string> current-data-root;
+    in property <string> current-models;
+    in property <string> current-media;
+    in property <string> current-cache;
+    in property <string> current-workspace;
+    in property <string> external-libraries;
+    in property <bool> can-remove-models;
+    in property <bool> can-remove-all;
+    out property <bool> can-remove-source: root.include-workspace ? root.can-remove-all : root.can-remove-models;
+    in-out property <bool> include-workspace: false;
+    in property <string> models-usage-text: "0 MB";
+    in property <string> cache-usage-text: "0 MB";
+    in property <string> workspace-usage-text: "0 MB";
+    in property <string> total-usage-text: "0 MB";
+    in-out property <string> migrate-target-input: "";
+    in-out property <bool> migrate-remove-old: false;
+    in property <bool> migrate-path-ok;
+    in property <string> migrate-path-feedback;
+
+    // 管理中心：体检与卸载
+    in property <string> health-report: "点击右侧「立即体检」核验核心扩展与已下载 AI 模型的完整性。";
+    in property <bool> health-ok: true;
+    in-out property <bool> uninstall-delete-models: false;
+    in-out property <bool> uninstall-delete-user-data: false;
+    in property <string> uninstall-models-hint: "同时删除已下载的 AI 模型文件（默认保留，防误删十几 GB 模型）";
+
+    // 回调
+    callback browse-data-root();
+    callback pick-ae();
+    callback open-storage-folder(string);
+    callback data-root-edited(string);
+    callback toggle-cuda(bool);
+    callback toggle-feature(string, bool);
+    callback toggle-keep-archives(bool);
+    callback uninstall-single-feature(string);
+    callback pick-offline-folder();
+    callback clear-offline-folder();
+    callback start-install();
+    callback toggle-pause();
+    callback cancel-operation();
+    callback open-data-folder();
+    callback refresh-storage();
+    callback clear-cache();
+    callback browse-migrate-target();
+    callback migrate-target-edited(string);
+    callback start-migrate();
+    callback run-health-check();
+    callback start-uninstall();
+    callback close-app();
+
+    VerticalLayout {
+        Rectangle {
+            height: 2px; background: @linear-gradient(90deg, #6d4aff 0%, #a78bfa 55%, #38bdf8 100%);
+        }
+        Rectangle {
+            height: 58px; background: #0f1018;
+            Row {
+                padding-left: 20px; padding-right: 20px; spacing: 14px;
+                HorizontalLayout {
+                    spacing: 12px; alignment: start;
+                    Rectangle {
+                        width: 34px; height: 34px; y: (parent.height - self.height) / 2;
+                        border-radius: 9px; background: @linear-gradient(135deg, #a78bfa 0%, #6d4aff 100%);
+                        border-width: 1px; border-color: #d4c4ff44;
+                        Heading { text: "映"; color: #fff; font-size: 16px; font-weight: 800; horizontal-alignment: center; }
+                    }
+                    VerticalLayout {
+                        alignment: center; spacing: 2px;
+                        HorizontalLayout {
+                            alignment: start; spacing: 8px;
+                            Heading { text: "AeLocalizer · 映"; font-size: 15px; }
+                            Pill { text: "CEP v" + root.app-version; compact: true; purple: true; }
+                        }
+                        Detail { text: root.already-installed ? "CEP 扩展与 AI 模型管理中心" : "安装 AE 插件与 AI 模型"; }
+                    }
+                }
+                if root.active-page != 1 : Rectangle {
+                    height: 36px; y: (parent.height - self.height) / 2;
+                    border-radius: 9px; background: #141623; border-width: 1px; border-color: #25283d;
+                    HorizontalLayout {
+                        padding: 3px; spacing: 3px;
+                        Tab {
+                            text: root.storage-available ? "安装与模型" : "安装向导";
+                            active: root.active-page == 0; clicked => { root.active-page = 0; }
+                        }
+                        if root.storage-available : Tab {
+                            text: "模型换盘与缓存"; active: root.active-page == 3;
+                            clicked => { root.active-page = 3; root.refresh-storage(); }
+                        }
+                        if root.already-installed : Tab {
+                            text: "体检与卸载"; active: root.active-page == 4;
+                            clicked => { root.active-page = 4; root.refresh-storage(); }
+                        }
+                    }
+                }
+            }
+        }
+        Rectangle { height: 1px; background: #1f2233; }
+        if root.toast-message != "" : Rectangle {
+            background: root.toast-is-error ? #2e151d : #1b2138;
+            HorizontalLayout {
+                padding: 8px; padding-left: 22px; padding-right: 18px; spacing: 12px;
+                Note {
+                    text: root.toast-message; color: root.toast-is-error ? #fda4af : #aac9ff;
+                    horizontal-stretch: 1;
+                }
+                Action { text: "关闭"; compact: true; clicked => { root.toast-message = ""; } }
+            }
+        }
+        if root.ae-running && root.active-page != 2 : Rectangle {
+            background: #2b2110;
+            HorizontalLayout {
+                padding: 8px; padding-left: 22px; padding-right: 22px;
+                Note { text: "⚠ After Effects 正在运行。请保存工程并关闭 AE，关闭后安装、迁移和卸载按钮会自动解锁。"; color: #fcd34d; }
+            }
+        }
+
+        if root.active-page == 0 : VerticalLayout {
+            vertical-stretch: 1;
+            ScrollView {
+                vertical-stretch: 1; content-width: self.visible-width;
+                VerticalLayout {
+                    padding: 16px; spacing: 10px;
+                    HorizontalLayout {
+                        alignment: start; spacing: 8px;
+                        Pill { text: root.ae-summary; }
+                        Pill { text: root.gpu-summary; purple: root.has-nvidia; }
+                        Pill { text: root.vc-summary; blue: true; }
+                    }
+                    Panel {
+                        inset: 13px; gap: 9px;
+                        border-color: !root.path-ok ? #8c2d3c : root.path-has-warning ? #7c5c20 : #23263a;
+                        Panel {
+                            inset: 9px; gap: 3px; border-radius: 8px; background: #10121c; border-color: #1f2234;
+                            Row {
+                                Heading { text: "① After Effects 与映面板"; font-size: 13px; }
+                                Action { text: "定位 AE 目录…"; compact: true; clicked => { root.pick-ae(); } }
+                            }
+                            Note { text: "AE 程序    " + root.ae-path-display; color: #c0c9ec; }
+                            Note { text: "面板目录    " + root.cep-dir-display; color: #c0c9ec; }
+                            Detail { text: "不同盘的 AE 共用 Adobe 用户扩展目录。模型和缓存可单独选盘。"; color: #a6acc7; }
+                        }
+                        Row {
+                            Heading { text: "② AI 模型、下载文件与运行缓存存放盘"; font-size: 12.5px; }
+                            if root.path-has-warning && root.suggested-short-path != "" : Action {
+                                text: "改用英文短路径"; compact: true;
+                                clicked => { root.data-root-edited(root.suggested-short-path); }
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            for d in root.drives : Drive {
+                                data: d; selected: d.letter == root.selected-drive;
+                                clicked => { root.data-root-edited(d.folder); }
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            FolderInput {
+                                text <=> root.data-root-input; placeholder: "例如 E:\\AeLocalizerData";
+                                edited(val) => { root.data-root-edited(val); }
+                            }
+                            Action { text: "浏览文件夹…"; clicked => { root.browse-data-root(); } }
+                        }
+                        if root.path-feedback != "" : Note {
+                            text: root.path-feedback; font-size: 11.5px;
+                            color: !root.path-ok ? #fca5a5 : root.path-has-warning ? #fcd34d : #aac9ff;
+                        }
+                    }
+                    Panel {
+                        inset: 14px;
+                        Row {
+                            Heading { text: root.features.length == 0 ? "映核心组件" : "按需勾选 AI 模型（可随时补装或单独卸载）"; font-size: 13px; }
+                            Detail { text: root.catalog-source-hint; }
+                        }
+                        if root.features.length == 0 : Note {
+                            text: "当前安装包不含 AI 模型。要添加模型，请点「导入离线包目录」，选择含模型版解压后的文件夹。";
+                        }
+                        if root.offers-cuda : Rectangle {
+                            border-radius: 9px; background: root.enable-cuda ? #1f1938 : #11131e;
+                            border-width: 1px; border-color: root.enable-cuda ? #6d4aff : #24283d;
+                            HorizontalLayout {
+                                padding: 9px; padding-left: 12px; padding-right: 12px; spacing: 12px;
+                                VerticalLayout {
+                                    horizontal-stretch: 1; spacing: 2px;
+                                    Heading {
+                                        text: "NVIDIA CUDA 高画质加速引擎" + (root.has-nvidia ? "（推荐开启）" : "（无 N 卡建议关闭）");
+                                        color: root.enable-cuda ? #e5dbff : #cfd4ea; font-size: 12.5px;
+                                    }
+                                    Note { text: "支持高画质补帧、视频精细抠图与人声分离加速，多个功能共用一份运行库"; font-size: 11.5px; }
+                                }
+                                VerticalLayout {
+                                    alignment: center;
+                                    Switch { checked: root.enable-cuda; toggled(val) => { root.toggle-cuda(val); } }
+                                }
+                            }
+                        }
+                        VerticalLayout {
+                            spacing: 7px;
+                            for feat in root.features : Feature {
+                                data: feat;
+                                toggle => { root.toggle-feature(feat.id, !feat.selected); }
+                                remove => { root.uninstall-single-feature(feat.id); }
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: 10px; padding-top: 2px;
+                            Detail { text: root.offline-source-text; horizontal-stretch: 1; }
+                            VerticalLayout {
+                                alignment: center;
+                                Check { label: "保留压缩包"; checked <=> root.keep-archives; toggled(val) => { root.toggle-keep-archives(val); } }
+                            }
+                            if root.has-offline-source : Action {
+                                text: "清除离线源"; compact: true; clicked => { root.clear-offline-folder(); }
+                            }
+                            Action { text: "导入离线包目录…"; compact: true; clicked => { root.pick-offline-folder(); } }
+                        }
+                    }
+                }
+            }
+            Rectangle { height: 1px; background: #1f2233; }
+            Rectangle {
+                height: 60px; background: #0f1018;
+                Row {
+                    padding-left: 22px; padding-right: 22px; spacing: 14px;
+                    Note { text: root.plan-summary; color: #d6daf0; font-size: 12.5px; horizontal-stretch: 1; }
+                    VerticalLayout {
+                        alignment: center;
+                        Primary {
+                            text: !root.already-installed ? "立即安装 AeLocalizer · 映"
+                                : root.features.length == 0 ? "更新或修复核心组件" : "安装或更新所选组件";
+                            enabled: root.catalog-ready && root.path-ok && !root.ae-running; clicked => { root.start-install(); }
+                        }
+                    }
+                }
+            }
+        }
+
+        if root.active-page == 1 : VerticalLayout {
+            vertical-stretch: 1; padding: 36px; alignment: center;
+            Panel {
+                inset: 26px; gap: 16px; border-radius: 14px; border-color: #262a42;
+                Row {
+                    Heading { text: root.progress-stage; font-size: 16px; }
+                    if root.transfer-cancellable : Heading { text: round(root.progress-value * 100) + "%"; color: #c4b5fd; font-size: 16px; }
+                }
+                if root.transfer-cancellable : Rectangle {
+                    height: 10px; border-radius: 5px; background: #0e1019;
+                    border-width: 1px; border-color: #272b40; clip: true;
+                    Rectangle {
+                        x: 0px; height: parent.height; width: parent.width * root.progress-value; border-radius: 5px;
+                        background: @linear-gradient(90deg, #7c5ef0 0%, #c084fc 100%);
+                        animate width { duration: 160ms; easing: ease-out; }
+                    }
+                }
+                Note { text: root.progress-detail; color: #b4bad4; font-size: 12.5px; }
+                HorizontalLayout {
+                    alignment: start; spacing: 10px;
+                    if root.progress-speed != "" : Pill { text: "速度 " + root.progress-speed; blue: true; }
+                    if root.progress-eta != "" : Pill { text: root.progress-eta; }
+                }
+                if root.transfer-cancellable : Note {
+                    text: "下载中断后可从已保存的 .part 文件继续。"; font-size: 11.5px;
+                }
+                if root.transfer-cancellable : HorizontalLayout {
+                    spacing: 10px; alignment: end; padding-top: 6px;
+                    Action { text: root.transfer-paused ? "继续" : "暂停"; clicked => { root.toggle-pause(); } }
+                    Action { text: "取消（保留断点）"; danger: true; clicked => { root.cancel-operation(); } }
+                }
+            }
+        }
+
+        if root.active-page == 2 : Page {
+            Panel {
+                inset: 18px; gap: 6px; background: #191f37; border-color: #3b4f79;
+                Heading { text: "✓ " + root.result-title; color: #aac9ff; font-size: 17px; }
+                Note { text: root.result-summary; color: #d0ecdc; font-size: 12.5px; }
+            }
+            if root.already-installed : Panel {
+                inset: 20px; gap: 12px;
+                Heading { text: "在 After Effects 中启用"; }
+                Note {
+                    text: "1. 打开 After Effects → 编辑 → 首选项 → 脚本和表达式，勾选「允许脚本写入文件和访问网络」。";
+                    color: #d4d8ed; font-size: 12.5px;
+                }
+                Note { text: root.ae-pref-hint; color: #fcd34d; }
+                Note {
+                    text: "2. 从「窗口 → 扩展 → AeLocalizer · 映」打开面板，拖动到侧边栏停靠。";
+                    color: #d4d8ed; font-size: 12.5px;
+                }
+                Note {
+                    text: "3. 在映面板的「设置 → 模型与缓存」中补装模型、换盘或查看缓存明细。";
+                    color: #d4d8ed; font-size: 12.5px;
+                }
+            }
+            HorizontalLayout {
+                spacing: 10px; alignment: end;
+                Action { text: "打开数据目录"; clicked => { root.open-data-folder(); } }
+                Action { text: "返回管理中心"; clicked => { root.active-page = 0; } }
+                Primary { text: "完成并关闭"; clicked => { root.close-app(); } }
+            }
+        }
+
+        if root.active-page == 3 : Page {
+            Panel {
+                gap: 8px;
+                Row {
+                    Heading { text: "模型换盘"; }
+                    Pill { text: root.include-workspace ? "模型、工作区与缓存" : "只迁移模型和运行库"; compact: true; purple: true; }
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    for d in root.drives : Drive {
+                        data: d; selected: root.migrate-target-input.starts-with(d.letter + ":");
+                        clicked => {
+                            root.migrate-target-input = d.folder;
+                            root.migrate-target-edited(root.migrate-target-input);
+                        }
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    FolderInput {
+                        text <=> root.migrate-target-input; placeholder: "选择目标盘或填写新目录";
+                        edited(val) => { root.migrate-target-edited(val); }
+                    }
+                    Action { text: "浏览新目录…"; clicked => { root.browse-migrate-target(); } }
+                }
+                if root.migrate-path-feedback != "" : Note {
+                    text: root.migrate-path-feedback; color: root.migrate-path-ok ? #aac9ff : #fca5a5;
+                }
+                Row {
+                    VerticalLayout {
+                        spacing: 5px;
+                        Check {
+                            label: "同时迁移工作区、媒体任务和缓存"; checked <=> root.include-workspace;
+                            toggled(v) => {
+                                root.migrate-remove-old = false;
+                                root.migrate-target-edited(root.migrate-target-input);
+                            }
+                        }
+                        if root.can-remove-source : Check {
+                            label: "校验后清理已迁移的源文件，保留工程成品"; checked <=> root.migrate-remove-old;
+                        }
+                        Note {
+                            text: !root.can-remove-source ? "扩展自带文件和原目录保留。新路径在下次启动 AE 时生效。"
+                                : "已下载的安装包留在原目录。";
+                            color: #aeb5d3;
+                        }
+                    }
+                    Primary {
+                        text: "开始迁移"; enabled: root.migrate-path-ok && !root.ae-running;
+                        clicked => { root.start-migrate(); }
+                    }
+                }
+            }
+            Panel {
+                gap: 7px;
+                Row {
+                    VerticalLayout {
+                        spacing: 2px;
+                        Heading { text: "当前存储位置  ·  " + root.total-usage-text; }
+                        Detail { text: root.current-data-root; }
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Action { text: "刷新统计"; compact: true; clicked => { root.refresh-storage(); } }
+                        Action { text: "打开目录"; compact: true; clicked => { root.open-data-folder(); } }
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 10px;
+                    Stat { label: "AI 模型与运行库"; value: root.models-usage-text; accent: #c4b5fd; }
+                    Stat { label: "任务、成品与缓存"; value: root.cache-usage-text; accent: #ffbad2; }
+                    Stat { label: "工作区数据"; value: root.workspace-usage-text; accent: #aac9ff; }
+                }
+                StoragePath { label: "翻译模型"; path: root.current-models; open => { root.open-storage-folder("models"); } }
+                StoragePath { label: "媒体运行库"; path: root.current-media; open => { root.open-storage-folder("media"); } }
+                if root.external-libraries != "" : Note { text: root.external-libraries; color: #aac9ff; }
+                StoragePath { label: "工作区"; path: root.current-workspace; open => { root.open-storage-folder("workspace"); } }
+                StoragePath { label: "任务与缓存"; path: root.current-cache; open => { root.open-storage-folder("cache"); } }
+                Row {
+                    spacing: 12px;
+                    Note {
+                        text: "清理只移除临时文件。成品、使用中的文件和待确认旧渲染会保留。请在映面板查看逐项明细。";
+                        font-size: 11.5px; horizontal-stretch: 1;
+                    }
+                    Action { text: "清理临时缓存"; clicked => { root.clear-cache(); } }
+                }
+            }
+        }
+
+        if root.active-page == 4 : Page {
+            Panel {
+                Row {
+                    Heading { text: "扩展与模型完整性体检"; }
+                    Primary { text: "立即体检"; clicked => { root.run-health-check(); } }
+                }
+                Note { text: root.health-report; color: root.health-ok ? #aac9ff : #fca5a5; font-size: 12.5px; }
+            }
+            Panel {
+                gap: 12px; background: #1c1319; border-color: #522633;
+                Heading { text: "卸载 AeLocalizer · 映"; color: #fda4af; }
+                Note {
+                    text: "默认只移除 Adobe 扩展目录中的插件本体、开始菜单快捷方式和 Windows 卸载项。";
+                    color: #d9bac3;
+                }
+                Check { label: root.uninstall-models-hint; checked <=> root.uninstall-delete-models; }
+                Check { label: "同时删除 CEP 工作区记录、外观主题与临时缓存（默认保留；独立的共享汉化词典目录不会自动删除）"; checked <=> root.uninstall-delete-user-data; }
+                HorizontalLayout {
+                    alignment: end; padding-top: 4px;
+                    Action {
+                        text: "确认卸载 AeLocalizer · 映"; danger: true; enabled: !root.ae-running;
+                        clicked => { root.start-uninstall(); }
+                    }
+                }
+            }
+        }
+    }
+}

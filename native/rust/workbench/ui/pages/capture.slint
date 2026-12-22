@@ -1,0 +1,347 @@
+import { Button, CheckBox, ComboBox, LineEdit, ListView, TextEdit } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+
+export struct CaptureTerm {
+    source: string,
+    target: string,
+    kind: string,
+    effect: string,
+    parameter: string,
+    reason: string,
+}
+
+export struct CaptureOption {
+    label: string,
+    term: CaptureTerm,
+}
+
+export struct CaptureHistoryTerm {
+    term: CaptureTerm,
+    locked: bool,
+}
+
+export struct CaptureBatch {
+    id: string,
+    label: string,
+    rows: [CaptureHistoryTerm],
+}
+
+export global CaptureState {
+    in property <[CaptureTerm]> terms;
+    in property <[CaptureTerm]> displayed-terms;
+    in property <[CaptureTerm]> submitted-terms;
+    in-out property <int> term-filter;
+    in property <string> capture-message;
+    in property <int> seen;
+    in property <int> filled;
+    in property <bool> catalog-running;
+    in-out property <string> paste;
+    in-out property <string> term-source;
+    in-out property <string> term-target;
+    in property <[CaptureOption]> options;
+    in property <[string]> option-labels;
+    in-out property <bool> include-verified;
+    in-out property <int> option-index: -1;
+    in-out property <string> option-target;
+    in property <string> option-message;
+    in property <bool> auto-available;
+    in property <bool> auto-enabled;
+    in property <bool> auto-running;
+    in property <bool> auto-can-retry;
+    in property <string> auto-status;
+    in property <[CaptureTerm]> pending;
+    in property <[CaptureBatch]> batches;
+    in property <[string]> batch-labels;
+    in-out property <int> batch-index: -1;
+    in property <[CaptureHistoryTerm]> history-terms;
+    in-out property <int> history-filter;
+    in-out property <int> history-index: -1;
+    in-out property <string> history-target;
+    in-out property <bool> confirm-undo;
+    in property <string> feedback;
+    in property <bool> feedback-error;
+    callback action(string);
+    callback enable-auto(bool);
+}
+
+component CaptureRow inherits Rectangle {
+    in property <CaptureTerm> term;
+    in property <bool> selected-row;
+    in property <bool> locked-row;
+    in property <bool> editable: true;
+    callback edit();
+    height: Theme.row-height;
+    background: selected-row ? Theme.selection : Theme.surface-alt;
+
+    HorizontalLayout {
+        spacing: 8px;
+        padding-left: 8px;
+        padding-right: 8px;
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+            horizontal-stretch: 1;
+            Text { text: root.term.source; color: Theme.text; overflow: elide; }
+            Text {
+                text: root.term.target != "" ? root.term.target :
+                    (root.term.reason != "" ? root.term.reason : root.term.effect == "" ?
+                    (root.term.kind == "enum" ? "下拉选项" : root.term.kind == "manual" ? "手动词条" : "参数") :
+                    root.term.effect + (root.term.parameter == "" ? "" : " / " + root.term.parameter));
+                color: Theme.muted;
+                font-size: Theme.small;
+                overflow: elide;
+            }
+        }
+        if root.locked-row: Text { text: "已锁定"; color: Theme.success; vertical-alignment: center; font-size: Theme.small; }
+        if root.editable: Button {
+            text: "编辑";
+            accessible-label: "编辑 " + root.term.source;
+            clicked => { root.edit(); }
+        }
+    }
+}
+
+export component CapturePage inherits GlassPanel {
+    in property <bool> ready: true;
+    property <int> section;
+    property <bool> paste-open;
+    border-width: 1px;
+    border-color: Theme.border;
+    border-radius: 9px;
+
+    Timer {
+        interval: 500ms;
+        running: root.ready && CaptureState.catalog-running;
+        triggered => { CaptureState.action("poll-catalog"); }
+    }
+    Timer {
+        interval: 1100ms;
+        running: root.ready && root.section == 2 && (CaptureState.auto-enabled || CaptureState.auto-running);
+        triggered => { CaptureState.action("poll-auto"); }
+    }
+
+    VerticalLayout {
+        padding: 13px;
+        spacing: 8px;
+        HorizontalLayout {
+            spacing: 6px;
+            Button { text: "待补词"; primary: root.section == 0; clicked => { root.section = 0; } }
+            Button {
+                text: "专属下拉";
+                primary: root.section == 1;
+                clicked => { root.section = 1; CaptureState.action("effect-options"); }
+            }
+            Button {
+                text: "自动补译";
+                primary: root.section == 2;
+                clicked => { root.section = 2; CaptureState.action("capture-history"); }
+            }
+            Rectangle { horizontal-stretch: 1; }
+        }
+        if CaptureState.feedback != "": Text {
+            text: CaptureState.feedback;
+            color: CaptureState.feedback-error ? Theme.danger : Theme.muted;
+            font-size: Theme.small;
+            wrap: word-wrap;
+        }
+        if root.section == 0: VerticalLayout {
+            spacing: 8px;
+            HorizontalLayout {
+                spacing: 6px;
+                Button { text: "提取"; enabled: root.ready; clicked => { CaptureState.action("capture-missing"); } }
+                Button {
+                    text: CaptureState.catalog-running ? "枚举中…" : "全量枚举";
+                    enabled: root.ready && !CaptureState.catalog-running;
+                    clicked => { CaptureState.action("capture-catalog"); }
+                }
+                Button { text: "语料全量"; enabled: root.ready && !CaptureState.catalog-running; clicked => { CaptureState.action("corpus-full-diff"); } }
+                Rectangle { horizontal-stretch: 1; }
+                Button { text: "复制英文清单"; enabled: CaptureState.terms.length > 0; clicked => { CaptureState.action("copy"); } }
+                Button { text: root.paste-open ? "收起手动添加" : "手动添加"; clicked => { root.paste-open = !root.paste-open; } }
+            }
+            if CaptureState.capture-message != "": Text {
+                text: CaptureState.capture-message; color: Theme.muted; font-size: Theme.small; wrap: word-wrap;
+            }
+            if root.paste-open: HorizontalLayout {
+                spacing: 6px;
+                TextEdit {
+                    text <=> CaptureState.paste;
+                    min-height: 72px;
+                    max-height: 72px;
+                    accessible-label: "粘贴英文与中文词条";
+                }
+                Button {
+                    text: "解析并添加";
+                    enabled: CaptureState.paste != "";
+                    clicked => { CaptureState.action("parse"); }
+                }
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                ComboBox {
+                    model: ["全部类型", "参数名", "下拉选项", "手动添加"];
+                    current-index <=> CaptureState.term-filter;
+                    accessible-label: "筛选待补词类型";
+                    selected => { CaptureState.action("filter-terms"); }
+                }
+                Text {
+                    text: "待补词 " + CaptureState.displayed-terms.length;
+                    color: Theme.muted;
+                    vertical-alignment: center;
+                    font-size: Theme.small;
+                }
+                Rectangle { horizontal-stretch: 1; }
+            }
+            if CaptureState.displayed-terms.length == 0: Text {
+                text: CaptureState.terms.length == 0 ? "暂无待补词" : "此类暂无待补词";
+                color: Theme.muted;
+                vertical-stretch: 1;
+                vertical-alignment: center;
+                horizontal-alignment: center;
+            }
+            if CaptureState.displayed-terms.length > 0: ListView {
+                vertical-stretch: 1;
+                for row in CaptureState.displayed-terms: CaptureRow {
+                    term: row;
+                    selected-row: row.source == CaptureState.term-source;
+                    edit => { CaptureState.term-source = row.source; CaptureState.term-target = row.target; }
+                }
+            }
+            if CaptureState.term-source != "": HorizontalLayout {
+                spacing: 8px;
+                LineEdit {
+                    text <=> CaptureState.term-target;
+                    accessible-label: CaptureState.term-source + " 的中文译名";
+                    accepted => { CaptureState.action("stage-term"); }
+                }
+                Button { text: "确认译名"; clicked => { CaptureState.action("stage-term"); } }
+                Button { text: "取消编辑"; clicked => { CaptureState.term-source = ""; } }
+            }
+            HorizontalLayout {
+                Rectangle { horizontal-stretch: 1; }
+                Button {
+                    text: "记入词典（" + CaptureState.filled + "）";
+                    enabled: root.ready && CaptureState.filled > 0 && CaptureState.term-source == "" && CaptureState.submitted-terms.length == 0;
+                    primary: true;
+                    clicked => { CaptureState.action("commit-words"); }
+                }
+            }
+        }
+        if root.section == 1: VerticalLayout {
+            spacing: 8px;
+            HorizontalLayout {
+                spacing: 8px;
+                Button { text: "读取选项"; enabled: root.ready; clicked => { CaptureState.action("effect-options"); } }
+                CheckBox {
+                    text: "包含已核验的 Sapphire 条目";
+                    checked <=> CaptureState.include-verified;
+                    enabled: root.ready;
+                    toggled => { CaptureState.action("effect-options"); }
+                }
+                Rectangle { horizontal-stretch: 1; }
+            }
+            if CaptureState.option-message != "": Text {
+                text: CaptureState.option-message; color: Theme.muted; wrap: word-wrap; font-size: Theme.small;
+            }
+            if CaptureState.options.length > 0: ComboBox {
+                model: CaptureState.option-labels;
+                current-index <=> CaptureState.option-index;
+                accessible-label: "选择要单独翻译的下拉选项";
+                selected => { CaptureState.action("choose-option"); }
+            }
+            if CaptureState.option-index >= 0: HorizontalLayout {
+                spacing: 8px;
+                LineEdit { text <=> CaptureState.option-target; accessible-label: "选中项的专属译名"; }
+                Button {
+                    text: "保存覆盖";
+                    primary: true;
+                    enabled: root.ready;
+                    clicked => { CaptureState.action("save-option"); }
+                }
+            }
+            Rectangle { vertical-stretch: 1; }
+        }
+        if root.section == 2: VerticalLayout {
+            spacing: 8px;
+            HorizontalLayout {
+                spacing: 8px;
+                CheckBox {
+                    text: "自动补译";
+                    enabled: root.ready && CaptureState.auto-available;
+                    checked: CaptureState.auto-enabled;
+                    toggled => { CaptureState.enable-auto(self.checked); }
+                }
+                Button {
+                    text: CaptureState.auto-running ? "补译中…" : "一键补译当前合成";
+                    enabled: root.ready && CaptureState.auto-available && !CaptureState.auto-running;
+                    clicked => { CaptureState.action("translate-composition"); }
+                }
+                if CaptureState.auto-can-retry: Button {
+                    text: "重试待处理";
+                    enabled: root.ready && CaptureState.auto-available && !CaptureState.auto-running;
+                    clicked => { CaptureState.action("translate-composition"); }
+                }
+            }
+            if CaptureState.auto-status != "": Text {
+                text: CaptureState.auto-status; color: Theme.muted; wrap: word-wrap; font-size: Theme.small;
+            }
+            if CaptureState.pending.length > 0: ListView {
+                height: min(135px, Theme.row-height * CaptureState.pending.length);
+                for row in CaptureState.pending: CaptureRow { term: row; editable: false; }
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                ComboBox {
+                    model: CaptureState.batch-labels;
+                    current-index <=> CaptureState.batch-index;
+                    accessible-label: "补译历史批次";
+                    enabled: CaptureState.batches.length > 0;
+                    selected => { CaptureState.action("choose-batch"); }
+                }
+                ComboBox {
+                    model: ["全部类型", "参数名", "下拉选项", "已锁定"];
+                    current-index <=> CaptureState.history-filter;
+                    accessible-label: "筛选补译历史";
+                    selected => { CaptureState.action("filter-history"); }
+                }
+                Button { text: "刷新历史"; enabled: root.ready; clicked => { CaptureState.action("capture-history"); } }
+            }
+            if CaptureState.history-terms.length == 0: Text {
+                text: CaptureState.batches.length == 0 ? "暂无补译历史" : "此类暂无词条";
+                color: Theme.muted; vertical-stretch: 1; vertical-alignment: center; horizontal-alignment: center;
+            }
+            if CaptureState.history-terms.length > 0: ListView {
+                vertical-stretch: 1;
+                for row[index] in CaptureState.history-terms: CaptureRow {
+                    term: row.term;
+                    selected-row: index == CaptureState.history-index;
+                    locked-row: row.locked;
+                    edit => { CaptureState.history-index = index; CaptureState.history-target = row.term.target; }
+                }
+            }
+            if CaptureState.history-index >= 0: HorizontalLayout {
+                spacing: 8px;
+                LineEdit { text <=> CaptureState.history-target; accessible-label: "锁定词条的译文"; }
+                Button {
+                    text: "修改并锁定";
+                    enabled: root.ready && CaptureState.history-target != "";
+                    clicked => { CaptureState.action("lock-history"); }
+                }
+            }
+            if CaptureState.batch-index >= 0: HorizontalLayout {
+                spacing: 6px;
+                Rectangle { horizontal-stretch: 1; }
+                Button {
+                    text: CaptureState.confirm-undo ? "确认撤销此批" : "撤销此批";
+                    enabled: root.ready;
+                    clicked => {
+                        if (CaptureState.confirm-undo) { CaptureState.action("undo-history"); }
+                        CaptureState.confirm-undo = !CaptureState.confirm-undo;
+                    }
+                }
+                if CaptureState.confirm-undo: Button { text: "取消"; clicked => { CaptureState.confirm-undo = false; } }
+            }
+        }
+    }
+}
+import { GlassPanel } from "../appearance.slint";

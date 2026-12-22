@@ -1,0 +1,11 @@
+{
+  "com.FXHOME.HitFilm.ColorDifferenceKey": ["Color Difference Key", "色差键控"],
+  "com.FXHOME.HitFilm.CustomGray": ["Custom Gray", "自定义灰度"],
+  "com.FXHOME.HitFilm.GlowDarks": ["Glow Darks", "暗部辉光"],
+  "com.FXHOME.HitFilm.HueShift": ["Hue Shift", "色相偏移"],
+  "com.FXHOME.HitFilm.LightFlares": ["Light Flares", "镜头光晕"],
+  "com.FXHOME.HitFilm.Lightning": ["Lightning & Electricity", "闪电与电流"],
+  "com.FXHOME.HitFilm.MatteCleaner": ["Matte Cleaner", "遮罩清理"],
+  "com.FXHOME.HitFilm.RollingShutt": ["Rolling Shutter", "滚动快门"],
+  "com.FXHOME.HitFilm.WireRemoval": ["Wire Removal", "线缆移除"]
+}

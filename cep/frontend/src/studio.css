@@ -1,0 +1,71 @@
+.ying-studio, .ying-studio .card, .ying-settings[open], .ying-rail-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+.ying-studio .card { padding: 9px 10px; }
+@media (min-width: 740px) {
+  .ying-studio {
+    display: grid;
+    grid-template-columns: minmax(300px, 370px) minmax(0, 1fr);
+    align-items: start;
+    grid-gap: 10px;
+  }
+  .ying-studio > .notice {
+    grid-column: 1 / -1;
+  }
+  .ying-studio > .card:only-child {
+    grid-column: 1 / -1;
+    max-width: 560px;
+  }
+}
+.ying-studio .card-heading, .ying-settings .card-heading { margin: 0; }
+.ying-settings[open] {
+  width: calc(100vw - 18px);
+  max-width: 330px;
+  max-height: calc(100vh - 24px);
+  padding: 12px;
+  overflow-y: auto;
+}
+.ying-settings .card-heading:not(:first-child) { margin-top: 6px; }
+.ying-options { display: grid; grid-template-columns: 1fr 1fr; grid-gap: 5px; }
+.ying-options > button { min-width: 0; justify-content: center; }
+.ying-strip, .ying-rail-list > div, .ying-studio label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+}
+.ying-rail-list { gap: 2px; }
+.ying-rail-list > div > button:first-child {
+  display: flex; gap: 8px; align-items: center; flex: 1; text-align: left;
+}
+.ying-rail-list .icon-button { min-width: 24px; min-height: 24px; padding: 3px; }
+.ying-studio label > input { min-width: 40px; flex: 1; accent-color: var(--accent); }
+.ying-strip button { flex: 1; }
+.ying-studio button[aria-pressed="true"], .ying-rail-list button[aria-pressed="true"] {
+  color: var(--text);
+  background: rgba(143, 130, 204, .2);
+  border-color: rgba(175, 163, 241, .48);
+}
+.ying-composite {
+  display: grid;
+  overflow: hidden;
+  border-radius: 7px;
+  background-color: #38383f;
+  background: repeating-conic-gradient(#38383f 0 25%, #45454d 0 50%) 0 0 / 16px 16px;
+}
+@supports not (gap: 1px) {
+  .ying-studio > * + *, .ying-studio .card > * + *, .ying-settings > * + * { margin-top: 8px; }
+  .ying-strip > * + *, .ying-rail-list > div > * + * { margin-left: 5px; }
+}
+.ying-composite img {
+  grid-area: 1 / 1; width: 100%; max-height: 58vh;
+  object-fit: contain; min-width: 0;
+}
+@media (max-width: 420px) {
+  .workspace-media .compact-navbar > .tabs.spread { gap: 0; flex-wrap: wrap; }
+  .workspace-media .compact-navbar > .tabs.spread button { padding: 3px 4px; min-width: 0; }
+}

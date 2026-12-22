@@ -1,0 +1,307 @@
+import { Button, CheckBox, ComboBox, LineEdit, ListView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+
+export struct PanelWord {
+    source: string,
+    target: string,
+    origin: string,
+    selected: bool,
+}
+
+export struct PanelDraft {
+    target-key: string,
+    words: [PanelWord],
+}
+
+export global PanelsState {
+    in property <[string]> target-labels;
+    in property <int> target-index: -1;
+    in property <string> target-key;
+    in property <string> target-path;
+    in property <string> blocked-reason;
+    in property <bool> signed-copy;
+    in property <bool> has-signer;
+    in property <bool> is-script;
+    in property <bool> can-read;
+    in property <bool> can-restore;
+    in property <bool> busy;
+    in property <string> status-text;
+    in property <bool> status-error;
+    in property <[PanelWord]> words;
+    in property <[PanelDraft]> drafts;
+    in property <int> selected-count;
+    in property <int> translated-count;
+    in property <string> preview-mode;
+    in property <string> preview-target;
+    in property <int> preview-count;
+    in property <[string]> preview-files;
+    callback action(string);
+    callback select-target(int);
+    callback select-word(int, bool);
+    callback edit-word(int, string);
+    callback choose-file(string);
+    callback file-selected(string, string);
+}
+
+export component PanelsPage inherits Rectangle {
+    in property <bool> ready: true;
+    in property <string> file-tag;
+    in property <string> file-path;
+    property <bool> confirm-restore;
+    property <bool> reviewing: PanelsState.preview-mode != "";
+    property <bool> enabled-actions: root.ready && !PanelsState.busy;
+    border-width: 1px;
+    border-radius: 9px;
+    border-color: Theme.border;
+    background: Theme.wallpaper ? Theme.surface.with-alpha(Theme.plate) : Theme.surface;
+
+    changed file-tag => {
+        if (root.file-path != "") {
+            PanelsState.file-selected(root.file-tag, root.file-path);
+        }
+    }
+    Timer {
+        interval: 200ms;
+        running: root.ready && PanelsState.busy;
+        triggered => { PanelsState.action("state"); }
+    }
+
+    VerticalLayout {
+        padding: 14px;
+        spacing: 8px;
+
+        if !root.reviewing && !root.confirm-restore: VerticalLayout {
+            spacing: 8px;
+            HorizontalLayout {
+                spacing: 6px;
+                ComboBox {
+                    model: PanelsState.target-labels;
+                    current-index: PanelsState.target-index;
+                    horizontal-stretch: 1;
+                    accessible-label: "面板或脚本";
+                    enabled: root.enabled-actions && PanelsState.target-labels.length > 0;
+                    selected => { PanelsState.select-target(self.current-index); }
+                }
+                Button { text: "扫描"; enabled: root.enabled-actions; clicked => { PanelsState.action("scan"); } }
+                Button { text: "添加 CEP"; enabled: root.enabled-actions; clicked => { PanelsState.choose-file("panels/folder"); } }
+                Button { text: "添加 JSX"; enabled: root.enabled-actions; clicked => { PanelsState.choose-file("panels/jsx"); } }
+            }
+            if PanelsState.target-path != "": Text {
+                text: PanelsState.target-path;
+                color: Theme.muted;
+                font-size: Theme.small;
+                overflow: elide;
+            }
+            if PanelsState.blocked-reason != "": Text {
+                text: PanelsState.blocked-reason;
+                color: Theme.warning;
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                spacing: 6px;
+                Button {
+                    text: "读取界面文字";
+                    enabled: root.enabled-actions && PanelsState.can-read;
+                    clicked => { PanelsState.action("extract"); }
+                }
+                Button {
+                    text: "AI 翻译所选";
+                    enabled: root.enabled-actions && PanelsState.selected-count > 0;
+                    clicked => { PanelsState.action("translate"); }
+                }
+                Button {
+                    text: "保存译文";
+                    enabled: root.enabled-actions && PanelsState.words.length > 0;
+                    clicked => { PanelsState.action("save"); }
+                }
+                Rectangle { horizontal-stretch: 1; }
+                if PanelsState.signed-copy: Button {
+                    text: "选择 ZXPSignCmd";
+                    enabled: root.enabled-actions;
+                    clicked => { PanelsState.choose-file("panels/signer"); }
+                }
+            }
+            if PanelsState.words.length > 0: HorizontalLayout {
+                spacing: 6px;
+                Button { text: "全选"; enabled: root.enabled-actions; clicked => { PanelsState.action("select-all"); } }
+                Button { text: "清空选择"; enabled: root.enabled-actions && PanelsState.selected-count > 0; clicked => { PanelsState.action("select-none"); } }
+                Text {
+                    text: "已选 " + PanelsState.selected-count + " 条";
+                    color: Theme.muted;
+                    font-size: Theme.small;
+                    vertical-alignment: center;
+                }
+                Rectangle { horizontal-stretch: 1; }
+            }
+            if PanelsState.words.length > 0: HorizontalLayout {
+                spacing: 8px;
+                padding-left: 40px;
+                padding-right: 8px;
+                Text { text: "原文"; color: Theme.muted; horizontal-stretch: 1; }
+                Text { text: "中文译文"; color: Theme.muted; horizontal-stretch: 1; }
+            }
+            if PanelsState.words.length == 0: Text {
+                text: "暂无界面词条";
+                color: Theme.muted;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                vertical-stretch: 1;
+            }
+            if PanelsState.words.length > 0: ListView {
+                vertical-stretch: 1;
+                for word[index] in PanelsState.words: Rectangle {
+                    height: Theme.row-height;
+                    background: Math.mod(index, 2) == 0 ? Theme.surface-alt : transparent;
+                    HorizontalLayout {
+                        padding-left: 6px;
+                        padding-right: 6px;
+                        spacing: 8px;
+                        CheckBox {
+                            checked: word.selected;
+                            enabled: root.enabled-actions;
+                            accessible-label: "选择 " + word.source;
+                            toggled => { PanelsState.select-word(index, self.checked); }
+                        }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            spacing: 2px;
+                            Text { text: word.source; color: Theme.text; overflow: elide; }
+                            if word.origin != "": Text {
+                                text: word.origin;
+                                color: Theme.muted;
+                                font-size: Theme.small;
+                                overflow: elide;
+                            }
+                        }
+                        LineEdit {
+                            text: word.target;
+                            horizontal-stretch: 1;
+                            enabled: root.enabled-actions;
+                            accessible-label: word.source + " 的中文译文";
+                            edited(value) => { PanelsState.edit-word(index, value); }
+                        }
+                    }
+                }
+            }
+            HorizontalLayout {
+                spacing: 6px;
+                Button {
+                    text: PanelsState.signed-copy ? "移除汉化副本" : "恢复原文";
+                    enabled: root.enabled-actions && PanelsState.can-restore;
+                    clicked => { root.confirm-restore = true; }
+                }
+                Rectangle { horizontal-stretch: 1; }
+                if PanelsState.is-script: Button {
+                    text: "导出汉化副本";
+                    enabled: root.enabled-actions && PanelsState.translated-count > 0 && PanelsState.blocked-reason == "";
+                    clicked => { PanelsState.choose-file("panels/export"); }
+                }
+                Button {
+                    text: PanelsState.signed-copy ? "预览并安装副本" : "预览并应用";
+                    enabled: root.enabled-actions && PanelsState.translated-count > 0 && PanelsState.blocked-reason == "";
+                    primary: true;
+                    clicked => {
+                        if (PanelsState.signed-copy && !PanelsState.has-signer) {
+                            PanelsState.choose-file("panels/signer-preview");
+                        } else {
+                            PanelsState.action("preview");
+                        }
+                    }
+                }
+            }
+        }
+
+        if root.reviewing: VerticalLayout {
+            spacing: 8px;
+            alignment: start;
+            Text {
+                text: PanelsState.preview-mode == "install" ? "安装签名 CEP 汉化副本"
+                      : PanelsState.preview-mode == "export" ? "导出明文 JSX 汉化副本"
+                      : "应用到原文件";
+                font-size: Theme.heading;
+                font-weight: 650;
+                color: Theme.text;
+            }
+            Text {
+                text: PanelsState.preview-target + " · " + PanelsState.preview-count + " 条译文";
+                color: Theme.muted;
+                wrap: word-wrap;
+            }
+            if PanelsState.preview-mode == "install": Text {
+                text: "副本安装到当前 Windows 用户。重启 AE 后从「窗口 → 扩展」打开汉化副本。";
+                color: Theme.muted;
+                wrap: word-wrap;
+            }
+            Text {
+                text: PanelsState.preview-mode == "export" ? "输出文件" : "涉及文件";
+                color: Theme.text;
+                font-weight: 600;
+            }
+            ListView {
+                height: min(300px, max(44px, PanelsState.preview-files.length * 34px));
+                for path in PanelsState.preview-files: Text {
+                    text: path;
+                    color: Theme.text;
+                    wrap: char-wrap;
+                    min-height: 24px;
+                }
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                Rectangle { horizontal-stretch: 1; }
+                Button {
+                    text: "取消";
+                    enabled: root.enabled-actions;
+                    clicked => { PanelsState.action("cancel-review"); }
+                }
+                Button {
+                    text: PanelsState.preview-mode == "install" ? "确认安装" : PanelsState.preview-mode == "export" ? "确认导出" : "确认应用";
+                    enabled: root.enabled-actions;
+                    primary: true;
+                    clicked => { PanelsState.action("commit"); }
+                }
+            }
+        }
+
+        if root.confirm-restore && !root.reviewing: VerticalLayout {
+            spacing: 8px;
+            alignment: start;
+            Text {
+                text: PanelsState.signed-copy ? "移除汉化副本" : "恢复原文";
+                color: Theme.text;
+                font-size: Theme.heading;
+                font-weight: 650;
+            }
+            Text {
+                text: PanelsState.target-path;
+                color: Theme.muted;
+                wrap: char-wrap;
+            }
+            Text {
+                text: PanelsState.signed-copy ? "将移除当前 Windows 用户的汉化副本。"
+                      : "将使用本机备份恢复目标文件。";
+                color: Theme.text;
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                Rectangle { horizontal-stretch: 1; }
+                Button { text: "取消"; clicked => { root.confirm-restore = false; } }
+                Button {
+                    text: PanelsState.signed-copy ? "确认移除" : "确认恢复";
+                    enabled: root.enabled-actions && PanelsState.can-restore;
+                    primary: true;
+                    clicked => { root.confirm-restore = false; PanelsState.action("restore"); }
+                }
+            }
+        }
+
+        if PanelsState.status-text != "": Text {
+            text: PanelsState.status-text;
+            color: PanelsState.status-error ? Theme.danger : Theme.muted;
+            font-size: Theme.small;
+            wrap: word-wrap;
+        }
+    }
+}

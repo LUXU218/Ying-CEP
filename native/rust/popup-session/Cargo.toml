@@ -1,0 +1,22 @@
+[package]
+name = "aelocalizer-popup-session"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "Lifecycle owner for Rust typed popup definitions in the managed guard"
+
+[workspace]
+
+[dependencies]
+aelocalizer-popup-scan = { path = "../popup-scan" }
+aelocalizer-popup-write = { path = "../popup-write" }
+encoding_rs = "0.8"
+hex = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+
+[dev-dependencies]
+aelocalizer-frida-host = { path = "../frida-host" }
+tempfile = "3"

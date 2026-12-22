@@ -1,0 +1,16 @@
+[package]
+name = "aelocalizer-translation"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+thiserror = "2"
+reqwest = { version = "0.13", default-features = false, features = ["blocking", "json", "native-tls", "system-proxy"] }
+encoding_rs = "0.8"
+regex = "1"
+sha2 = "0.10"
+tempfile = "3"

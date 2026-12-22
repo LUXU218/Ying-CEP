@@ -1,0 +1,21 @@
+[package]
+name = "aelocalizer-frida-language"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "AeLocalizer Rust Frida language session lifecycle"
+
+[workspace]
+
+[dependencies]
+aelocalizer-frida-host = { path = "../frida-host" }
+serde_json = "1"
+thiserror = "2"
+
+[dev-dependencies]
+tempfile = "3"
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_System_Threading",
+] }
