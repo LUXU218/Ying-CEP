@@ -691,12 +691,23 @@ async function sendBatch(adapter: Adapter, batch: Batch, sent: UiStateField[]) {
   const legacy = !batch.deferredCas && sent.some(field => !originalBase(batch, field))
   if (!batch.baselineFormat || (!legacy && !canSendOriginal(batch, state, sent))) return reconcileWithoutEdits(adapter, batch, sent, started)
   const payload = legacy ? { receiptOnly: true, requestId, expectedWorkspaceEpoch } : batch.patch
+  // 另一个面板可能已拿到回执并移除同一批次。只认原工作区中完整应用的原请求，
+  // 队列为空或最终值相同都不能用作保存成功的依据。
+  async function confirmedByPeer() {
+    if (legacy || !validToken(requestId) || durableBatch(batch.id) || started !== incarnation) return false
+    const read = await readAuthority(adapter, true, receiptPath(requestId))
+    if (!read || read.state.workspaceEpoch !== expectedWorkspaceEpoch || read.state !== disk() ||
+      started !== incarnation || durableBatch(batch.id)) return false
+    const receipt = historicalReceipt(read, requestId)
+    return !!receipt && !receipt.rejectedFields.length && receiptCovers(receipt, sent)
+  }
   let raw: WorkspaceUiStateReceipt | null
   try {
     raw = await withTimeout(adapter.request<WorkspaceUiStateReceipt | null>(statePath, 'POST', payload, { retryable: true }), 8000)
   } catch (failure) {
     const error = failure as { status?: number; code?: string; data?: unknown }
     if (error.status === 409 && error.code === 'receipt_expired') return discardAndSync(batch, sent, sentAt === snapshotSerial ? error.data : undefined)
+    if (await confirmedByPeer()) return finishSave(false)
     if (error.status !== 409 || error.code !== 'workspace_epoch_mismatch') throw legacy ? legacyUnconfirmed() : failure
     if (!await fetchSharedUiState(adapter, true)) throw new Error('暂无法重新同步本机工作区。')
     if (expectedWorkspaceEpoch === disk().workspaceEpoch) throw new Error('工作区仍在切换，待写记录已保留。')
@@ -708,6 +719,7 @@ async function sendBatch(adapter: Adapter, batch: Batch, sent: UiStateField[]) {
     throw legacy ? legacyUnconfirmed() : new Error('本机服务未确认这一批界面状态写入。')
   }
   if (await verifyReceipt(adapter, raw, requestId) !== snapshotSerial || started !== incarnation) {
+    if (await confirmedByPeer()) return finishSave(false)
     throw legacy ? legacyUnconfirmed() : new Error('暂无法核对本机写入回执，待写记录已保留。')
   }
   const authority = disk()
@@ -747,7 +759,12 @@ function savePending(queued = batches()[0]): Promise<boolean> {
     retryDelay = Math.min(8000, Math.max(800, retryDelay * 2))
     reportSaveError({ text: error instanceof Error ? error.message : String(error), fields: sent })
     return false
-  }).finally(() => { writing = undefined; scheduleSave(retryDelay === 220 ? 0 : retryDelay) })
+  }).finally(() => {
+    writing = undefined
+    syncInvalidation()
+    refreshVisiblePanel()
+    scheduleSave(retryDelay === 220 ? 0 : retryDelay)
+  })
   return writing
 }
 
@@ -823,11 +840,17 @@ export function pushSharedUiState(adapter: Adapter | null, changes: UiPatchDraft
 let fetching: Promise<AuthorityRead | null> | undefined
 let lastFetch = 0
 let visibleRefetch = false
+function refreshVisiblePanel() {
+  if (!visibleRefetch || fetching || writing) return
+  visibleRefetch = false
+  if (!document.hidden && !leaving) void fetchSharedUiState(saveAdapter, true)
+}
 // 合并连续失效事件。读取期间若有新事件，完成后再读一次。
 let invalidation: { generation: number; delay: number; timer: number; reading: boolean } | undefined
 function syncInvalidation() {
   const task = invalidation, adapter = saveAdapter
-  if (!task || !adapter || leaving || task.timer || task.reading) return
+  // 兄弟面板可能同时提交同一条记录，等本次回执核验完再读取事件通知的快照。
+  if (!task || !adapter || leaving || writing || task.timer || task.reading) return
   const generation = task.generation
   task.reading = true
   void fetchSharedUiState(adapter, true).then(state => {
@@ -870,10 +893,7 @@ function readAuthority(adapter: Adapter, force: boolean, verificationPath?: stri
     fetching = undefined
     scheduleSave(retryDelay, pending)
     syncInvalidation()
-    if (visibleRefetch) {
-      visibleRefetch = false
-      if (!document.hidden && !leaving) void fetchSharedUiState(saveAdapter, true)
-    }
+    refreshVisiblePanel()
   })
   return fetching = read
 }
@@ -892,8 +912,8 @@ export function wireSharedUiState() {
   onPanelEvent(outbox.event, () => scheduleSave(retryDelay, publishCache(false)))
   document.addEventListener('visibilitychange', () => {
     if (document.hidden || leaving) return
-    if (fetching) visibleRefetch = true
-    else void fetchSharedUiState(saveAdapter, true)
+    visibleRefetch = true
+    refreshVisiblePanel()
   })
   window.addEventListener('pagehide', () => {
     if (resync) window.clearTimeout(resync.timer)

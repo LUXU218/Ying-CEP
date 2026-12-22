@@ -26,7 +26,7 @@ pub fn enable_dark_titlebar(window: &slint::Window) {
     };
     // 旧版 Windows 10 使用属性 19，标题和边框颜色仅在支持的系统上生效。
     if set(DWMWA_USE_IMMERSIVE_DARK_MODE, 1) < 0 && set(19, 1) < 0 { eprintln!("系统未启用深色标题栏"); }
-    for (key, color) in [(DWMWA_CAPTION_COLOR, 0x0018100f), (DWMWA_BORDER_COLOR, 0x003d2926)] {
+    for (key, color) in [(DWMWA_CAPTION_COLOR, 0x00361b17), (DWMWA_BORDER_COLOR, 0x00532b23)] {
         let status = set(key, color);
         if status < 0 { eprintln!("系统不支持窗口颜色属性 {key}（{status:#x}）"); }
     }
@@ -81,6 +81,17 @@ pub fn open_in_explorer(dir: &Path) -> Result<(), String> {
     let folder = dir.ancestors().find(|p| p.is_dir()).ok_or("找不到可打开的数据目录")?;
     std::process::Command::new("explorer.exe").arg(folder).spawn()
         .map(|_| ()).map_err(|e| format!("无法打开 {}：{e}", folder.display()))
+}
+
+pub fn open_mam2_source() -> Result<(), String> {
+    const URL: &str = "https://huggingface.co/Chenyi007/Matting-Anything-2";
+    #[cfg(windows)]
+    {
+        use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+        let result = unsafe { ShellExecuteW(None, w!("open"), &HSTRING::from(URL), None, None, SW_SHOWNORMAL) };
+        if result.0 as isize > 32 { return Ok(()); }
+    }
+    Err(format!("无法打开默认浏览器，请访问 {URL}"))
 }
 
 #[cfg(not(windows))]

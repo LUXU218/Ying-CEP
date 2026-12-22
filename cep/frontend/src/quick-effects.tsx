@@ -454,6 +454,9 @@ export function NativeQuickEffectWindow({ view }: { view: WebView }) {
         reset()
         active = session
         const { dataset } = document.documentElement
+        if (data.panelStyle === 'plain') dataset.panelStyle = 'plain'
+        else delete dataset.panelStyle
+        dataset.plainTone = data.plainTone === 'silver' || data.plainTone === 'rose' ? data.plainTone : 'apricot'
         if (typeof theme === 'string') {
           if (theme && theme !== 'violet') dataset.theme = theme
           else delete dataset.theme

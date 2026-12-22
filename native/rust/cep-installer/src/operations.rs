@@ -127,7 +127,19 @@ impl InstallRequest {
         let update = |step: f32, stage: &str, detail: String| ProgressUpdate::new(
             (index as f32 + step) / total as f32, format!("({}/{total}) {stage}：{}", index + 1, pkg.name), detail,
         );
-        let local = find_offline_package(&self.offline_sources, &pkg.filename, Some(pkg.archive_bytes), &pkg.sha256)?;
+        let checkpoint = crate::mam2::checkpoint(&pkg.id);
+        // 相同的手动导入文件可以直接复用。发布阶段仍按外部文件处理，不取得其删除权。
+        let existing = if let Some(item) = checkpoint {
+            item.validate(pkg)?;
+            let file = cfg.media_models_root_path().join(item.relative());
+            check_directory_chain(file.parent().ok_or("MAM2 路径缺少父目录")?)?;
+            if metadata(&file)?.is_some_and(|m| m.is_file() && !is_link(&m) && m.len() == item.bytes)
+                && hash_matches(&file, &item.sha256)? { Some(file) } else { None }
+        } else { None };
+        let local = match existing {
+            Some(file) => Some(file),
+            None => find_offline_package(&self.offline_sources, &pkg.filename, Some(pkg.archive_bytes), &pkg.sha256)?,
+        };
         let external = local.is_some();
         let archive = if let Some(path) = local {
             let mut progress = update(0.25, "已匹配本地离线包", format!("已校验 {}", path.display()));
@@ -147,13 +159,25 @@ impl InstallRequest {
                     progress.eta_text = p.eta_seconds.map(format_eta).unwrap_or_default();
                     report(progress);
                 },
-            )?
+            ).map_err(|error| {
+                if control.is_cancelled() { return error; }
+                if checkpoint.is_some() {
+                    format!("无法从 MAM2 作者仓库获取 {}。可将官方原文件放入安装包的 packages 目录后重试。{error}", pkg.filename)
+                } else if pkg.id.starts_with("runtime-mam2-") {
+                    format!("无法获取 {}。可从同版 GitHub Release 下载到 packages 目录后重试。{error}", pkg.filename)
+                } else { error }
+            })?
         };
         control.wait_if_paused()?;
-        report(update(0.72, "正在解压并校验", format!("共 {} 个文件", pkg.file_count.max(1))));
+        let stage = if checkpoint.is_some() { "正在安装并校验权重" } else { "正在解压并校验" };
+        report(update(0.72, stage, format!("共 {} 个文件", pkg.file_count.max(1))));
         let staged = extract_package_atomically(&archive, pkg, cfg, &self.cep_dir, control, |done, count| {
             let step = 0.72 + 0.26 * done as f32 / count as f32;
-            report(update(step, "正在解压", format!("已释放 {done}/{count} 个文件")));
+            if checkpoint.is_some() {
+                report(update(step, stage, format!("{} / {}", format_bytes(done as u64), format_bytes(count as u64))));
+            } else {
+                report(update(step, "正在解压", format!("已释放 {done}/{count} 个文件")));
+            }
         })?;
         let published = staged.publish(pkg, &self.catalog.version, cfg, &self.cep_dir, control)?;
         let removable_archive = (!external && !self.keep_archives).then_some(archive);
@@ -199,6 +223,14 @@ pub fn execute_install(
     check_directory_chain(&req.data_root)?;
     check_directory_chain(&req.cep_dir)?;
     let previous = load_install_paths(&req.config_file)?;
+    crate::mam2::validate_catalog(&req.catalog)?;
+    if crate::mam2::manager_only(&req.catalog) {
+        let cfg = previous.as_ref().ok_or("请先使用完整安装包安装核心扩展。")?;
+        if cfg.managed_model_root()? != req.data_root || req.selected_package_ids.is_empty() {
+            return Err("请选择要安装的模型，并保留当前安装目录。更换目录请使用迁移功能。".into());
+        }
+        verify_cep_owner(&req.cep_dir, &read_installed_records(&req.data_root)?)?;
+    }
     let plan = req.plan(control, &mut report)?;
     let manager = req.data_root.join(SETUP_EXE_NAME);
     let mut cfg = InstallPathsConfig::from_data_root(&req.data_root, Some(&manager));

@@ -1,0 +1,18 @@
+[
+  {
+    "id": "runtime-mam2-main",
+    "name": "MAM2 主体识别",
+    "filename": "mam2_main.pt",
+    "bytes": 1035483060,
+    "sha256": "65e3c27060febae474af1662d3f3f038f024de17715595ca61045efb357603b2",
+    "url": "https://huggingface.co/Chenyi007/Matting-Anything-2/resolve/0e0a8d0d9034b00c4baca88f1a0bb1397e724905/mam2_main.pt"
+  },
+  {
+    "id": "runtime-mam2-matter",
+    "name": "MAM2 边缘细化",
+    "filename": "mam2_matter.pth",
+    "bytes": 116874309,
+    "sha256": "538cf871933dd0663a6bc28a4bec9b870cc2de909c7431b857b72ce427e82a09",
+    "url": "https://huggingface.co/Chenyi007/Matting-Anything-2/resolve/0e0a8d0d9034b00c4baca88f1a0bb1397e724905/mam2_matter.pth"
+  }
+]

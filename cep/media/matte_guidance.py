@@ -1,5 +1,6 @@
 """Stage sparse interaction frames before dense SAM2/MEMatte or MatAnyone rendering."""
 
+from contextlib import contextmanager
 from inspect import signature
 
 import numpy as np
@@ -104,6 +105,22 @@ def mask_array(logits):
     return (logits[0, 0] > 0).cpu().numpy()
 
 
+@contextmanager
+def prompt_storage(state):
+    """Keep sparse prompt masks on the compute device until SAM2 finishes combining them."""
+    if not state.get("offload_state_to_cpu"):
+        yield
+        return
+    # SAM2 copies logits to storage asynchronously, then immediately resizes them.
+    # A CPU resize can read the previous selection before the GPU copy completes.
+    storage = state["storage_device"]
+    state["storage_device"] = state["device"]
+    try:
+        yield
+    finally:
+        state["storage_device"] = storage
+
+
 def propagate(predictor, state, start, reverse=False, stop=None):
     """Evict only ordinary frame records beyond SAM2's memory and object-pointer horizon."""
     span = max(predictor.num_maskmem * predictor.memory_temporal_stride_for_eval,
@@ -138,13 +155,14 @@ def stage_prompts(predictor, state, prompts, anchor):
                 continue
             prompt = edits[i]
             # A box is an explicit full selection. Points refine the tracked mask.
-            _, _, proposed = predictor.add_new_points_or_box(
-                state, i, 1, points=prompt.get("points"), labels=prompt.get("labels"),
-                box=prompt.get("box"), clear_old_points="box" in prompt)
-            mask = mask_array(proposed)
-            if "box" not in prompt:
-                mask = local_correction(mask_array(logits), mask, prompt)
-                predictor.add_new_mask(state, i, 1, mask)
+            with prompt_storage(state):
+                _, _, proposed = predictor.add_new_points_or_box(
+                    state, i, 1, points=prompt.get("points"), labels=prompt.get("labels"),
+                    box=prompt.get("box"), clear_old_points="box" in prompt)
+                mask = mask_array(proposed)
+                if "box" not in prompt:
+                    mask = local_correction(mask_array(logits), mask, prompt)
+                    predictor.add_new_mask(state, i, 1, mask)
             # Commit before the generator advances, otherwise the next edit sees
             # the uncorrected prediction and can undo an earlier annotation.
             predictor.propagate_in_video_preflight(state)

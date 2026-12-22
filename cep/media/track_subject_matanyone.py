@@ -86,7 +86,7 @@ def hr_predictor(weight):
 def sam_seeds(args, frames, prompts, anchor):
     from mam2.config import load_config
     from mam2.models.build import build_predictor
-    from matte_guidance import mask_array, stage_prompts
+    from matte_guidance import mask_array, prompt_storage, stage_prompts
     from track_subject_mam2 import prepare_frames
     config = load_config(args.config)
     predictor = build_predictor(config.model, str(args.sam_weight), config.lora, torch.device("cuda"))
@@ -96,8 +96,9 @@ def sam_seeds(args, frames, prompts, anchor):
         state = predictor.init_state(tmp, offload_video_to_cpu=True, offload_state_to_cpu=True)
         try:
             index = anchor["frame_index"]
-            _, _, logits = predictor.add_new_points_or_box(
-                state, index, 1, points=anchor.get("points"), labels=anchor.get("labels"), box=anchor.get("box"))
+            with prompt_storage(state):
+                _, _, logits = predictor.add_new_points_or_box(
+                    state, index, 1, points=anchor.get("points"), labels=anchor.get("labels"), box=anchor.get("box"))
             masks = {index: mask_array(logits)}
             masks.update(stage_prompts(predictor, state, prompts, anchor))
             return {i: mask.astype(np.uint8)*255 for i, mask in masks.items()}

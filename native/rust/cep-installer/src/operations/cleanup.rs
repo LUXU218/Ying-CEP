@@ -168,6 +168,7 @@ pub(super) fn packages(
     clean(&cfg.downloads_dir(), notes, |rel, dir| {
         let Some(name) = rel.to_str() else { return Ok(false) };
         let archive = name.strip_suffix(".part").unwrap_or(name);
+        if !dir && crate::mam2::is_download(archive) { return Ok(true); }
         let package = archive.strip_prefix("aeloc-cep-").and_then(|s| s.split_once('-'));
         Ok(!dir && package.is_some_and(|(version, file)| {
             version.split('.').all(|n| n.parse::<u32>().is_ok())

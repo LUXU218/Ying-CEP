@@ -91,7 +91,9 @@ def main():
             file = request["file"]
             key = (file, request["stamp"])
             if previous != key:
-                state = predictor.init_state(file, offload_video_to_cpu=True, offload_state_to_cpu=True)
+                # One frame has no tracking history to offload. Keep decoding and
+                # resizing on the same device until the final mask is ready.
+                state = predictor.init_state(file, offload_video_to_cpu=True, offload_state_to_cpu=False)
                 previous = key
             result = {}
             if request.get("prompt"):

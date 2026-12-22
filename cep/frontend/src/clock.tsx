@@ -132,13 +132,14 @@ function ClockFace({ hour12, showSeconds, fps, onHour }: {
 }
 
 export function ClockStudio({
-  adapter, ready = false, selection, onDetach, standalone = false, onVideoState, videoGrant,
+  adapter, ready = false, selection, onDetach, standalone = false, plain = false, onVideoState, videoGrant,
 }: {
   adapter: Adapter
   ready?: boolean
   selection: Selection | null
   onDetach?: () => void
   standalone?: boolean
+  plain?: boolean
   onVideoState?: (state: ClockVideoState) => void
   videoGrant?: number
 }) {
@@ -148,7 +149,7 @@ export function ClockStudio({
   const [settingsOpen, setSettingsOpen] = useState(false)
   const pickSeq = useRef(0)
   const [wallpaperAttempt, setWallpaperAttempt] = useState(0)
-  useEffect(() => () => { ++pickSeq.current }, [])
+  useEffect(() => () => { ++pickSeq.current }, [plain])
   const [bgError, setBgError] = useState('')
   const videoRef = useRef<HTMLVideoElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -177,17 +178,18 @@ export function ClockStudio({
     return () => { active = false }
   }, [adapter, ready])
 
-  const blob = useBackdropBlob(prefs.bgSource === 'blob' && prefs.bgKind !== 'none' ? prefs.bgAssetId : '', clockStore.read)
-  const originalBgUrl = prefs.bgKind === 'none' ? ''
+  const bgKind = plain ? 'none' : prefs.bgKind
+  const blob = useBackdropBlob(prefs.bgSource === 'blob' && bgKind !== 'none' ? prefs.bgAssetId : '', clockStore.read)
+  const originalBgUrl = bgKind === 'none' ? ''
     : prefs.bgSource === 'cep' && prefs.bgPath ? adapter.assetUrl(prefs.bgPath)
       : prefs.bgSource === 'blob' && blob !== null ? blob : ''
-  const generation = useMemo(() => ++videoGeneration, [adapter, prefs.bgKind, prefs.bgSource, prefs.bgPath, prefs.bgAssetId, wallpaperAttempt])
-  const backdrop = useOptimizedBackdropImage(originalBgUrl, prefs.bgKind, prefs.bgName, generation)
+  const generation = useMemo(() => ++videoGeneration, [adapter, bgKind, prefs.bgSource, prefs.bgPath, prefs.bgAssetId, wallpaperAttempt])
+  const backdrop = useOptimizedBackdropImage(originalBgUrl, bgKind, prefs.bgName, generation)
   const bgUrl = backdrop.url
-  const missingBlob = prefs.bgKind !== 'none' && prefs.bgSource === 'blob' && blob === null
+  const missingBlob = bgKind !== 'none' && prefs.bgSource === 'blob' && blob === null
   const [playedGeneration, setPlayedGeneration] = useState<number>()
   const [videoFailure, setVideoFailure] = useState<{ generation: number; reason: 'frame' | 'playback' }>()
-  const videoConfigured = prefs.bgKind === 'video' && (prefs.bgSource === 'blob' ? !!prefs.bgAssetId : !!originalBgUrl)
+  const videoConfigured = bgKind === 'video' && (prefs.bgSource === 'blob' ? !!prefs.bgAssetId : !!originalBgUrl)
   const frameReady = backdrop.status === 'ready'
   const failure = videoFailure?.generation === generation ? videoFailure.reason : undefined
   const videoPhase: ClockVideoState['phase'] = !videoConfigured ? 'idle'
@@ -320,9 +322,9 @@ export function ClockStudio({
           <span className="ellipsis">{periodGreeting(hour)}</span>
         </div>
         <div className="clock-top-actions">
-          <IconButton icon="image" className="quiet" label="添加或更换自定义图片 / 视频背景"
-            onClick={chooseBackdrop} />
-          {prefs.bgKind !== 'none' && <IconButton icon="trash" className="quiet" label="清除背景" onClick={clearBackdrop} />}
+          {!plain && <IconButton icon="image" className="quiet" label="添加或更换自定义图片 / 视频背景"
+            onClick={chooseBackdrop} />}
+          {bgKind !== 'none' && <IconButton icon="trash" className="quiet" label="清除背景" onClick={clearBackdrop} />}
           <IconButton icon="settings" className={settingsOpen ? '' : 'quiet'} label="时钟样式与背景外观设置"
             aria-expanded={settingsOpen} onClick={() => setSettingsOpen(prev => !prev)} />
           <IconButton icon={prefs.zen ? 'fit' : 'zoom'} className={prefs.zen ? '' : 'quiet'}
@@ -333,16 +335,16 @@ export function ClockStudio({
         </div>
       </header>
 
-      <input ref={fileInputRef} type="file" accept="image/*,video/*" hidden onChange={event => {
+      {!plain && <input ref={fileInputRef} type="file" accept="image/*,video/*" hidden onChange={event => {
         const file = event.target.files?.[0]
         event.target.value = ''
         if (file) void pickBackdrop(file)
-      }} />
+      }} />}
       <ClockFace hour12={prefs.hour12} showSeconds={prefs.showSeconds}
         fps={prefs.skin === 'timecode' ? compFps : 0} onHour={setHour} />
 
       {wallpaperError && <Notice error>{wallpaperError}</Notice>}
-      {bgError && <Notice error>{bgError}</Notice>}
+      {!plain && bgError && <Notice error>{bgError}</Notice>}
 
       {settingsOpen && <section className="clock-settings-drawer" aria-label="时钟与自定义背景设置">
         <div className="clock-setting-block">
@@ -357,7 +359,7 @@ export function ClockStudio({
           <label><input type="checkbox" checked={prefs.hour12} onChange={e => updatePrefs({ hour12: e.target.checked })} /> 12 小时制</label>
           <label><input type="checkbox" checked={prefs.showSeconds} onChange={e => updatePrefs({ showSeconds: e.target.checked })} /> 显示秒数</label>
         </div>
-        <div className="clock-setting-block">
+        {!plain && <div className="clock-setting-block">
           <div className="clock-bg-head">
             <span className="clock-setting-label">自定义图片 / 视频背景</span>
             {prefs.bgName && <small className="ellipsis">{prefs.bgName}</small>}
@@ -389,7 +391,7 @@ export function ClockStudio({
               <input type="range" min={0} max={18} value={prefs.blur} onChange={e => updatePrefs({ blur: Number(e.target.value) })} />
             </label>
           </div>}
-        </div>
+        </div>}
       </section>}
     </div>
   </section>

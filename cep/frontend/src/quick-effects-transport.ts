@@ -296,8 +296,8 @@ export function startEffectShortcut(node: { require(path: string): any }, execut
       openedAt = Date.now()
       stopSharing = share?.(dismiss)
       window.addEventListener?.('mousedown', outsidePress, true)
-      const { theme, colorMode } = loadAppearance()
-      send('open', { preference: loadPreference(), theme, colorMode })
+      const { panelStyle, plainTone, theme, colorMode } = loadAppearance()
+      send('open', { preference: loadPreference(), panelStyle, plainTone, theme: panelStyle === 'plain' ? 'graphite' : theme, colorMode })
       return complete()
     }
     if (!opened || session !== activeSession) return

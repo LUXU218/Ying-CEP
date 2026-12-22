@@ -1,0 +1,407 @@
+export struct DriveItem {
+    letter: string, folder: string, free-text: string, fs-name: string, recommended: bool, blocked: bool, used: float,
+}
+export struct FeatureCard {
+    id: string, name: string, summary: string, size-text: string, hardware-hint: string,
+    selected: bool, installed: bool, cuda-enhanced: bool,
+}
+
+export global Theme {
+    out property <color> paper: #f6f7fc;
+    out property <color> ink: #1a2038;
+    out property <color> sub: #56617b;
+    out property <color> muted: #64708b;
+    out property <color> border: #dbe0ed;
+    out property <color> line: #e4e8f2;
+    out property <color> accent: #4658d3;
+    out property <color> accent-light: #e9edff;
+    out property <color> sidebar: #171b36;
+    out property <color> sun: #ffd49e;
+    out property <color> warn: #895113;
+    out property <color> error: #af3737;
+}
+export component Glyph inherits Rectangle {
+    in property <string> name;
+    in property <length> size: 18px;
+    in property <color> colorize: Theme.accent;
+    width: size; min-height: size;
+    accessible-role: none;
+    Image {
+        colorize: root.colorize; image-fit: contain; width: root.size; height: root.size;
+        source:
+        name == "display" ? @image-url("icons/display.svg") :
+        name == "storage" ? @image-url("icons/storage.svg") :
+        name == "shield" ? @image-url("icons/shield.svg") :
+        name == "drive" ? @image-url("icons/drive.svg") :
+        name == "folder" ? @image-url("icons/folder.svg") :
+        name == "import" ? @image-url("icons/import.svg") :
+        name == "link" ? @image-url("icons/link.svg") :
+        name == "arrow" ? @image-url("icons/arrow.svg") :
+        name == "chevron" ? @image-url("icons/chevron.svg") :
+        name == "check" ? @image-url("icons/check.svg") :
+        name == "close" ? @image-url("icons/close.svg") :
+        name == "mam2" ? @image-url("icons/mam2.svg") :
+        name == "matte" ? @image-url("icons/matte.svg") :
+        name == "asr" ? @image-url("icons/asr.svg") :
+        name == "translate" ? @image-url("icons/translate.svg") :
+        name == "separation" ? @image-url("icons/separation.svg") :
+        name == "enhance" ? @image-url("icons/enhance.svg") :
+        name == "layers" ? @image-url("icons/layers.svg") :
+        name == "download" ? @image-url("icons/download.svg") :
+        name == "refresh" ? @image-url("icons/refresh.svg") :
+        name == "warning" ? @image-url("icons/warning.svg") :
+        name == "trash" ? @image-url("icons/trash.svg") :
+        name == "pause" ? @image-url("icons/pause.svg") :
+        name == "play" ? @image-url("icons/play.svg") :
+        name == "chip" ? @image-url("icons/chip.svg") :
+        @image-url("icons/box.svg");
+    }
+}
+export component Title inherits Text {
+    color: Theme.ink; font-size: 16px; font-weight: 700; vertical-alignment: center;
+}
+export component Detail inherits Text {
+    color: Theme.sub; font-size: 13px; vertical-alignment: center; overflow: elide;
+}
+export component Note inherits Text {
+    color: Theme.sub; font-size: 13px; wrap: word-wrap; vertical-alignment: center;
+}
+export component Rule inherits Rectangle {
+    height: 1px; background: Theme.line;
+}
+export component Panel inherits Rectangle {
+    in property <length> inset: 20px;
+    in property <length> gap: 12px;
+    border-radius: 14px; background: #fff;
+    border-width: 1px; border-color: Theme.line;
+    VerticalLayout { padding: root.inset; spacing: root.gap; alignment: start; @children }
+}
+
+// 鼠标、键盘和辅助技术共用一次激活操作，禁用时不接收焦点。
+component Control inherits Rectangle {
+    in property <bool> enabled: true;
+    in property <string> label;
+    out property <bool> over: touch.has-hover && enabled;
+    out property <bool> down: touch.pressed && enabled;
+    out property <bool> focus-ring: keys.has-focus && enabled;
+    callback clicked();
+    forward-focus: keys;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if (root.enabled) { root.clicked(); } }
+    touch := TouchArea {
+        enabled: root.enabled; mouse-cursor: root.enabled ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+    keys := FocusScope {
+        width: 0px; enabled: root.enabled;
+        key-pressed(event) => {
+            if (event.text == Key.Space || event.text == Key.Return) {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    @children
+    if root.focus-ring : Rectangle {
+        x: -2px; y: -2px; width: parent.width + 4px; height: parent.height + 4px;
+        border-width: 2px; border-color: #596de3; border-radius: parent.border-radius + 2px;
+    }
+}
+
+export component Action inherits Control {
+    in property <string> text;
+    in property <string> icon-name;
+    in property <bool> danger;
+    in property <bool> small;
+    in property <bool> strong;
+    in property <bool> quiet;
+    in property <bool> trailing;
+    label: root.text;
+    horizontal-stretch: 0;
+    height: small ? 30px : strong ? 44px : 38px;
+    border-radius: small ? 7px : 9px;
+    private property <color> ink: !root.enabled ? #78819a : strong ? #fff : danger ? Theme.error : quiet ? Theme.accent : Theme.ink;
+    background: !root.enabled ? (quiet ? transparent : #e8ebf3)
+        : danger ? (root.down ? #f6d8d4 : root.over ? #fee6e3 : quiet ? transparent : #fff4f2)
+        : strong ? (root.down ? #2d3ea7 : root.over ? #3649bf : Theme.accent)
+        : (root.down ? #dfe4fb : root.over ? #edf0fe : quiet ? transparent : #fff);
+    border-width: strong || quiet ? 0px : 1px;
+    border-color: danger ? #e9bcb5 : root.over ? #8998e8 : #cfd5e7;
+    animate background { duration: 110ms; }
+    HorizontalLayout {
+        padding-left: root.small ? 9px : root.strong ? 20px : 14px;
+        padding-right: self.padding-left; spacing: root.small ? 5px : 8px; alignment: center;
+        if root.icon-name != "" && !root.trailing : Glyph {
+            name: root.icon-name; colorize: root.ink; size: root.small ? 15px : 17px;
+        }
+        if root.text != "" : Title {
+            text: root.text; color: root.ink; font-size: root.small ? 12.5px : root.strong ? 15px : 13px;
+            font-weight: root.strong ? 700 : 500; horizontal-alignment: center;
+        }
+        if root.icon-name != "" && root.trailing : Glyph {
+            name: root.icon-name; colorize: root.ink; size: root.small ? 14px : 18px;
+        }
+    }
+}
+
+export component NavItem inherits Control {
+    in property <string> icon-name;
+    in property <bool> active;
+    height: 45px; border-radius: 10px;
+    background: root.active ? #ffffff1e : root.down ? #ffffff14 : root.over ? #ffffff0e : transparent;
+    animate background { duration: 120ms; }
+    HorizontalLayout {
+        padding-left: 16px; padding-right: 15px; spacing: 13px;
+        Glyph { name: root.icon-name; colorize: root.active ? Theme.sun : root.enabled ? #cbd1ee : #8590ba; size: 19px; }
+        Title {
+            text: root.label; font-size: 14px; font-weight: root.active ? 700 : 500;
+            color: root.active || root.over ? #fff : root.enabled ? #d2d8f5 : #9ba4c6; horizontal-stretch: 1;
+        }
+        if root.active : Rectangle {
+            background: Theme.sun; width: 6px; height: 6px; border-radius: 3px;
+            y: (parent.height - self.height) / 2;
+        }
+    }
+}
+
+component Tick inherits Rectangle {
+    in property <bool> checked;
+    in property <bool> hover;
+    width: 19px; height: 19px; border-radius: 5px;
+    background: checked ? Theme.accent : #fff;
+    border-width: 1.3px; border-color: checked || hover ? Theme.accent : #8b93ab;
+    if checked : Glyph { name: "check"; size: 16px; colorize: #fff; }
+}
+
+export component Check inherits Control {
+    in-out property <bool> checked;
+    callback toggled(bool);
+    accessible-checkable: true; accessible-checked: checked;
+    min-height: 26px; horizontal-stretch: 0; border-radius: 4px;
+    HorizontalLayout {
+        spacing: 9px;
+        Tick { checked: root.checked; hover: root.over; y: (parent.height - self.height) / 2; }
+        Note { text: root.label; color: root.over ? Theme.accent : Theme.sub; }
+    }
+    clicked => { root.checked = !root.checked; root.toggled(root.checked); }
+}
+
+export component Switch inherits Control {
+    in property <bool> checked;
+    callback toggled(bool);
+    accessible-checkable: true; accessible-checked: checked;
+    horizontal-stretch: 0; height: 30px; border-radius: 6px;
+    HorizontalLayout {
+        spacing: 9px;
+        Detail { text: root.label; font-size: 12.5px; }
+        Rectangle {
+            width: 36px; height: 21px; border-radius: 11px;
+            y: (parent.height - self.height) / 2;
+            background: root.checked ? Theme.accent : #898fa6;
+            Rectangle {
+                width: 15px; height: 15px; border-radius: 8px;
+                x: root.checked ? 18px : 3px; y: 3px; background: #fff;
+                animate x { duration: 120ms; easing: ease-out; }
+            }
+        }
+    }
+    clicked => { root.toggled(!root.checked); }
+}
+
+export component FolderInput inherits Rectangle {
+    in-out property <string> text;
+    in property <string> placeholder;
+    callback edited(string);
+    height: 38px; border-radius: 8px; background: #fff; horizontal-stretch: 1;
+    border-width: input.has-focus ? 2px : 1px; border-color: input.has-focus ? Theme.accent : #838eac; clip: true;
+    forward-focus: input;
+    HorizontalLayout {
+        padding-left: 12px; padding-right: 12px; spacing: 9px;
+        Glyph { name: "folder"; size: 17px; colorize: Theme.muted; }
+        input := TextInput {
+            text <=> root.text; color: Theme.ink; font-size: 13.5px;
+            vertical-alignment: center; single-line: true; horizontal-stretch: 1;
+            selection-background-color: Theme.accent; selection-foreground-color: #fff;
+            accessible-label: root.placeholder;
+            edited => { root.edited(self.text); }
+        }
+    }
+    if root.text == "" : Detail {
+        x: 38px; width: parent.width - 50px; height: parent.height;
+        text: root.placeholder; color: Theme.muted;
+    }
+}
+
+component Drive inherits Control {
+    in property <DriveItem> data;
+    in property <bool> selected;
+    label: data.letter + " 盘可用 " + data.free-text;
+    enabled: !data.blocked;
+    accessible-checkable: true; accessible-checked: selected;
+    height: 55px; border-radius: 10px; horizontal-stretch: 1; min-width: 95px;
+    background: selected ? Theme.accent-light : root.over ? #f2f4ff : #fff;
+    border-width: selected ? 1.5px : 1px;
+    border-color: selected ? Theme.accent : root.over ? #93a0ed : Theme.border;
+    animate background { duration: 100ms; }
+    VerticalLayout {
+        x: 0; y: 0; width: 100%; height: 100%;
+        padding-left: 12px; padding-right: 12px; padding-top: 7px; padding-bottom: 11px;
+        spacing: 6px;
+        HorizontalLayout {
+            spacing: 6px;
+            if root.width >= 150px : Glyph { name: "drive"; size: 17px; colorize: root.selected ? Theme.accent : Theme.muted; }
+            Title { text: data.letter + ":"; font-size: 14px; color: root.selected ? Theme.accent : Theme.ink; }
+            if data.recommended && root.width >= 170px : Detail { text: "推荐"; font-size: 11px; color: Theme.accent; }
+            Detail {
+                text: data.blocked ? data.fs-name : data.free-text;
+                horizontal-alignment: right; horizontal-stretch: 1; font-size: 12px;
+                color: data.blocked ? Theme.error : root.selected ? Theme.accent : Theme.sub;
+            }
+        }
+        Rectangle {
+            height: 4px; border-radius: 2px; background: root.selected ? #ccd5ff : #e8ecf6;
+            Rectangle {
+                x: 0; width: parent.width * data.used; height: 100%; border-radius: 2px;
+                background: data.used > 0.93 ? #c78042 : root.selected ? Theme.accent : #9faad1;
+            }
+        }
+    }
+}
+export component Drives inherits VerticalLayout {
+    in property <[DriveItem]> items;
+    in property <string> current;
+    callback picked(string);
+    spacing: 8px;
+    in property <int> columns: 4;
+    for row in ceil(items.length / columns) : HorizontalLayout {
+        spacing: 9px;
+        for column in min(root.columns, root.items.length - row * root.columns) : Drive {
+            data: root.items[row * root.columns + column];
+            selected: root.current.to-uppercase().starts-with(self.data.letter + ":");
+            clicked => { root.picked(self.data.folder); }
+        }
+    }
+}
+
+component TileIcon inherits Rectangle {
+    in property <string> kind;
+    width: 38px; height: 38px; border-radius: 10px;
+    background: kind == "asr" || kind == "matte" ? #e9f1ff
+        : kind == "translate" || kind == "enhance" ? #faefdd
+        : kind == "separation" ? #f6e8eb : Theme.accent-light;
+    Glyph {
+        name: root.kind; size: 21px;
+        colorize: root.kind == "asr" || root.kind == "matte" ? #355ea2
+            : root.kind == "translate" || root.kind == "enhance" ? #925814
+            : root.kind == "separation" ? #99475c : Theme.accent;
+    }
+}
+
+component Feature inherits Control {
+    in property <FeatureCard> data;
+    in property <bool> wide;
+    callback remove();
+    label: data.name + " " + data.size-text + (data.installed ? " 已安装" : "");
+    accessible-checkable: true; accessible-checked: data.selected;
+    border-radius: 12px; border-width: data.selected ? 1.5px : 1px;
+    height: wide ? 77px : 65px; horizontal-stretch: 1; min-width: 0px;
+    background: data.selected ? (root.down ? #dce2ff : #f0f3ff) : root.over ? #f6f7ff : #fff;
+    border-color: data.selected ? Theme.accent : root.over ? #97a4ee : Theme.border;
+    animate background { duration: 100ms; }
+    HorizontalLayout {
+        x: 0; y: 0; width: 100%; height: 100%;
+        padding-left: 14px; padding-right: 14px; spacing: 12px;
+        if root.width > 305px : TileIcon { kind: data.id; y: (parent.height - self.height) / 2; }
+        VerticalLayout {
+            horizontal-stretch: 1; alignment: center; spacing: 4px;
+            HorizontalLayout {
+                spacing: 7px;
+                Detail { text: data.name; font-size: 14px; font-weight: 700; color: Theme.ink; }
+                if data.installed : Detail { text: "已安装"; color: Theme.accent; font-size: 11.5px; }
+                Rectangle { horizontal-stretch: 1; }
+            }
+            Detail {
+                text: data.summary + (data.hardware-hint == "" ? "" : "  ·  " + data.hardware-hint);
+                color: Theme.sub; font-size: 12px;
+            }
+        }
+        VerticalLayout {
+            alignment: center; spacing: 1px; horizontal-stretch: 0;
+            Detail { text: data.size-text; font-weight: 500; horizontal-alignment: right; font-size: 12px; }
+            if data.installed : Action { text: "卸载"; small: true; quiet: true; danger: true; clicked => { root.remove(); } }
+        }
+        Tick { checked: data.selected; hover: root.over; y: (parent.height - self.height) / 2; }
+    }
+}
+export component Features inherits VerticalLayout {
+    in property <[FeatureCard]> items;
+    callback toggle(string, bool);
+    callback remove(string, string);
+    in property <int> columns: 2;
+    spacing: 9px;
+    for row in ceil(root.items.length / root.columns) : HorizontalLayout {
+        spacing: 10px;
+        for col in min(root.columns, root.items.length - row * root.columns) : Feature {
+            data: root.items[row * root.columns + col];
+            wide: root.columns == 1;
+            clicked => { root.toggle(self.data.id, !self.data.selected); }
+            remove => { root.remove(self.data.id, self.data.name); }
+        }
+    }
+}
+
+export component CoreRow inherits Rectangle {
+    in property <bool> installed;
+    border-radius: 12px; border-width: 1px; border-color: Theme.border;
+    height: 72px; background: #fff;
+    HorizontalLayout {
+        padding-left: 14px; padding-right: 16px; spacing: 12px;
+        TileIcon { kind: "layers"; y: (parent.height - self.height) / 2; }
+        VerticalLayout {
+            horizontal-stretch: 1; alignment: center; spacing: 4px;
+            Title { text: "映 · 核心扩展"; font-size: 14px; }
+            Detail { text: "实时汉化、曲线、素材管理与图层工具"; font-size: 12px; }
+        }
+        Detail { text: root.installed ? "已安装" : "必装"; font-size: 12.5px; color: Theme.accent; }
+        Glyph { name: "check"; size: 17px; }
+    }
+}
+
+export component Stat inherits Rectangle {
+    in property <string> label;
+    in property <string> value;
+    in property <color> accent: Theme.accent;
+    horizontal-stretch: 1; height: 60px;
+    VerticalLayout {
+        spacing: 3px; alignment: center;
+        Detail { text: root.label; font-size: 12px; }
+        Title { text: root.value; font-size: 20px; color: root.accent; }
+    }
+}
+export component Location inherits HorizontalLayout {
+    in property <string> label;
+    in property <string> path;
+    in property <string> action;
+    callback open();
+    spacing: 15px;
+    Detail { text: root.label; width: 91px; font-size: 13px; }
+    Note { text: root.path; horizontal-stretch: 1; color: Theme.ink; }
+    if root.action != "" : Action {
+        text: root.action; small: true; quiet: true; icon-name: "link"; trailing: true;
+        clicked => { root.open(); }
+    }
+}
+export component Instruction inherits HorizontalLayout {
+    in property <string> number;
+    in property <string> text;
+    spacing: 13px;
+    Rectangle {
+        width: 28px; height: 28px; border-radius: 14px; background: Theme.accent-light;
+        y: (parent.height - self.height) / 2;
+        Title { text: root.number; font-size: 13px; color: Theme.accent; horizontal-alignment: center; }
+    }
+    Note { text: root.text; color: Theme.ink; font-size: 14px; horizontal-stretch: 1; }
+}

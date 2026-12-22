@@ -356,8 +356,7 @@ function storeMockWorkspace(workspace: MockWorkspace) {
   } else mockWorkspace = copy(workspace)
   pendingWorkspaceEpoch = undefined
 }
-function readMockWorkspace(readOnly = false): { workspace: MockWorkspace; initialize: boolean } {
-  const storage = workspaceStorage()
+function mockSnapshot(storage: Storage | undefined) {
   const witness = storage ? storage.getItem(mockSyncKey) || undefined : mockWorkspace?.syncCommit
   let workspace = !storage && mockWorkspace ? copy(mockWorkspace) : undefined
   if (storage) {
@@ -371,6 +370,30 @@ function readMockWorkspace(readOnly = false): { workspace: MockWorkspace; initia
     fieldVersions: { appearance: 0, detachedPages: 0, clockPrefs: 0, projectTime: 0 },
     fieldCommitTokens: { appearance: '', detachedPages: '', clockPrefs: '', projectTime: '' },
     appearance: null, detachedPages: [], clockPrefs: null, projectTime: null }, receipts: [] }
+  return { workspace, witness }
+}
+async function readMockWorkspace(readOnly = false) {
+  const storage = workspaceStorage()
+  let { workspace, witness } = mockSnapshot(storage)
+  if (storage && workspace.syncCommit !== witness) {
+    // 跨窗口的提交标记和内容分两次送达。只在两者不符时等候同次提交的
+    // 内容事件。若一帧内仍无更新，按原规则处理持久化状态回滚。
+    await new Promise<void>(resolve => {
+      function finish() {
+        window.clearTimeout(timer)
+        window.removeEventListener('storage', changed)
+        resolve()
+      }
+      function changed(event: StorageEvent) {
+        if (event.key === mockUiKey) finish()
+      }
+      const timer = window.setTimeout(finish, 16)
+      window.addEventListener('storage', changed)
+    })
+    const latest = mockSnapshot(storage)
+    workspace = latest.workspace
+    witness = latest.witness
+  }
   if (!Array.isArray(workspace.receipts)) workspace.receipts = []
   const restored = workspace.syncCommit !== witness
   const initialize = restored || !validId(workspace.ui.workspaceEpoch) || !witness ||
@@ -434,10 +457,10 @@ function getEffectHost() {
   return effectHost ?? saveEffectHost([effectCatalog[0], effectCatalog[2], effectCatalog[3]], false)
 }
 
-function mockTimerOperation(path: string, raw: unknown = {}) {
+async function mockTimerOperation(path: string, raw: unknown = {}) {
   const invalid = () => Object.assign(new Error('工程计时请求无效。'), { code: 'invalid_timer_state', status: 400, committed: false })
   if (!isRecord(raw)) throw invalid()
-  const { workspace, initialize } = readMockWorkspace(), saved = workspace.ui
+  const { workspace, initialize } = await readMockWorkspace(), saved = workspace.ui
   const record = (value: unknown) => isRecord(value) ? value : {}
   const legacy = record(saved.projectTime?.timer)
   const lease: MockTimer = workspace.timer ?? { ownerId: null, priority: 0, epoch: 0, expiresAt: 0,
@@ -1030,7 +1053,7 @@ export function createMockAdapter(): Adapter {
         requestId = decodeURIComponent(query.slice(separator + 1))
       } catch { throw invalid() }
       if (key !== 'receipt' || !validId(requestId)) throw invalid()
-      const { workspace } = readMockWorkspace(true), saved = workspace.ui
+      const { workspace } = await withMockLock(mockUiKey, () => readMockWorkspace(true)), saved = workspace.ui
       const found = workspace.receipts.find(receipt => receipt.requestId === requestId && receipt.workspaceEpoch === saved.workspaceEpoch)
       if (!found) return output({ ...saved, receiptLookup: { requestId,
         status: workspace.processedRequests?.includes(requestId) ? 'expired' : 'missing' } })
@@ -1040,8 +1063,8 @@ export function createMockAdapter(): Adapter {
       } } })
     }
     if (pathname === '/workspace/ui-state') {
-      const applyUiState = () => {
-        const { workspace, initialize } = readMockWorkspace(), saved = workspace.ui
+      const applyUiState = async () => {
+        const { workspace, initialize } = await readMockWorkspace(), saved = workspace.ui
         if (method === 'GET') {
           if (initialize) storeMockWorkspace(workspace)
           return saved

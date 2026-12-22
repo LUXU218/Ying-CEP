@@ -151,16 +151,16 @@ export function useDesk() {
   return { style, choose, pins, pin, recent, record, reset: () => savePins(defaultPins) }
 }
 
-export function DeskStyles({ desk }: { desk: ReturnType<typeof useDesk> }) {
+export function DeskStyles({ desk, plain }: { desk: ReturnType<typeof useDesk>; plain: boolean }) {
+  const labels = plain ? { a: '网格', b: '分组', c: '侧栏' } : deskStyles
   return <div className="desk-styles" role="group" aria-label="工作台样式">
     {(Object.keys(deskStyles) as DeskStyle[]).map(id => <button key={id} aria-pressed={desk.style === id}
-      onClick={() => desk.choose(id)}>{deskStyles[id]}</button>)}
+      onClick={() => desk.choose(id)}>{labels[id]}</button>)}
   </div>
 }
 
-// 封面只从本机素材目录打包，缺少个人素材时仍可显示时钟和合成信息。
-
 type DeskProps = {
+  plain: boolean
   desk: ReturnType<typeof useDesk>
   selection: Selection | null
   open: (id: DeskId) => void
@@ -172,7 +172,7 @@ type DeskProps = {
   menu: () => void
 }
 
-export function Home({ desk, selection, open, settings, refresh, refreshing, menu, openQuick, backdrop }: DeskProps) {
+export function Home({ desk, plain, selection, open, settings, refresh, refreshing, menu, openQuick, backdrop }: DeskProps) {
   const { style, pins, pin, recent } = desk
   const comp = selection?.composition
   const [cover, setCover] = useState(() => Number(readPreference(key + 'cover-' + style) ?? (style === 'c' ? 2 : 0)))
@@ -200,7 +200,8 @@ export function Home({ desk, selection, open, settings, refresh, refreshing, men
       <b>映</b> AeLocalizer
     </button>
     <div>{openQuick && <button aria-label="快找效果与脚本（Ctrl+Space）" data-tip="快找效果与脚本（Ctrl+Space）" onClick={openQuick}><Glyph name="search" /></button>}
-      {art.length > 1 && <button aria-label={backdrop ? '更换壁纸' : '更换封面'} onClick={backdrop || nextCover}><Glyph name="theme" /></button>}
+      {(backdrop || art.length > 1) && <button aria-label={plain ? '切换主题' : backdrop ? '更换壁纸' : '更换封面'}
+        onClick={backdrop || nextCover}><Glyph name="theme" /></button>}
       <button aria-label="设置" onClick={settings}><Glyph name="settings" /></button></div>
   </div>
   const time = <div className="desk-clock"><time>{clock(now)}</time>
@@ -223,14 +224,14 @@ export function Home({ desk, selection, open, settings, refresh, refreshing, men
     </button>
   }
   return <div className="desk-home">
-    <div className="desk-hero" data-cover={cover} style={backdrop || style === 'b' || !art[cover] ? undefined : { backgroundImage: art[cover] }}>
+    <div className="desk-hero" data-cover={cover} style={plain || backdrop || style === 'b' || !art[cover] ? undefined : { backgroundImage: art[cover] }}>
       {heading}
-      {style !== 'b' && <svg className="desk-orbit" viewBox="0 0 350 200" aria-hidden="true" preserveAspectRatio="none" fill="none" stroke="currentColor">
+      {!plain && style !== 'b' && <svg className="desk-orbit" viewBox="0 0 350 200" aria-hidden="true" preserveAspectRatio="none" fill="none" stroke="currentColor">
         <path d="M-10 158Q239 195 370 43M-50 155Q189 189 358 81" strokeWidth=".55" opacity=".48"/>
         <path d="M159 143c1.2 6 1.5 7 8 8-6.5 1-6.8 1.8-8 8-1.2-6.2-1.5-7-8-8 6.5-1 6.8-2 8-8Z" stroke="none" fill="currentColor"/>
       </svg>}
       <div className="desk-meta">{time}{project}</div>
-      {style === 'b' && <div className="desk-reel" aria-hidden="true">{art.map((_, i) =>
+      {!plain && style === 'b' && <div className="desk-reel" aria-hidden="true">{art.map((_, i) =>
         <i key={i} style={{ backgroundImage: art[(i + cover) % art.length] }} />)}</div>}
     </div>
     <div className="desk-body">
@@ -246,7 +247,7 @@ export function Home({ desk, selection, open, settings, refresh, refreshing, men
         <section className="desk-pins">
           <h2>常用工具<button onClick={() => change('pin')}><Glyph name="sliders" size={14} />编辑</button></h2>
           {!!pins.length && <div>{pins.map(id => <button key={id} data-id={id} onClick={() => open(id)}>
-            {defaultPins.includes(id) ? <i className="desk-gem" aria-hidden="true" /> : <Glyph name={id} size={31} />}
+            {!plain && defaultPins.includes(id) ? <i className="desk-gem" aria-hidden="true" /> : <Glyph name={id} size={plain ? 23 : 31} />}
             <span>{deskName(id)}{style === 'b' && <small>{items[id][1]}</small>}</span></button>)}</div>}
         </section>
         <section className="desk-history">

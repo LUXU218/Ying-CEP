@@ -11,6 +11,8 @@ export type ColorMode = 'dark' | 'light'
 export type BackdropKind = 'none' | 'image' | 'video'
 
 export interface AppearanceState {
+  panelStyle: 'plain' | 'personal'
+  plainTone: 'apricot' | 'silver' | 'rose'
   theme: ThemeId
   colorMode: ColorMode
   backdropKind: BackdropKind
@@ -48,7 +50,7 @@ const noWallpaper = {
 } as const
 const emptyBackdrop = { ...noWallpaper, videoPaused: false }
 const defaultAppearance: AppearanceState = {
-  theme: 'violet', colorMode: 'dark', ...noWallpaper,
+  panelStyle: 'plain', plainTone: 'apricot', theme: 'violet', colorMode: 'dark', ...noWallpaper,
   dim: 28, blur: 0, cardAlpha: 46, cardBlur: 8, fit: 'cover', videoPaused: false,
 }
 const appearanceKeys = Object.keys(defaultAppearance) as (keyof AppearanceState)[]
@@ -67,10 +69,17 @@ export function normalizeAppearance(raw: Partial<AppearanceState> | null | undef
     return typeof value === 'number' && Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : defaultAppearance[key]
   }
   const backdropSource = raw.backdropSource === 'cep' || raw.backdropSource === 'blob' ? raw.backdropSource : 'none'
+  const backdropKind = raw.backdropKind === 'image' || raw.backdropKind === 'video' ? raw.backdropKind : 'none'
+  const theme = themes.find(item => item.id === raw.theme)?.id ?? defaultAppearance.theme
+  // 旧配置没有风格字段，保留已选壁纸和配色。显式切回简约时只停用显示。
+  const legacyPersonal = backdropKind !== 'none' || theme !== defaultAppearance.theme
   return {
-    theme: themes.find(item => item.id === raw.theme)?.id ?? defaultAppearance.theme,
+    panelStyle: raw.panelStyle === 'plain' || raw.panelStyle === 'personal'
+      ? raw.panelStyle : legacyPersonal ? 'personal' : 'plain',
+    plainTone: raw.plainTone === 'silver' || raw.plainTone === 'rose' ? raw.plainTone : 'apricot',
+    theme,
     colorMode: raw.colorMode === 'light' ? 'light' : 'dark',
-    backdropKind: raw.backdropKind === 'image' || raw.backdropKind === 'video' ? raw.backdropKind : 'none',
+    backdropKind,
     backdropSource,
     backdropPath: typeof raw.backdropPath === 'string' ? raw.backdropPath : '',
     backdropName: typeof raw.backdropName === 'string' ? raw.backdropName : '',
@@ -94,12 +103,15 @@ export function useAppearance(adapter: Adapter | null, ready = false, renderBack
   const latest = useRef(state)
   const pickSeq = useRef(0)
   const wallpaperRevision = useRef(0)
+  const plain = state.panelStyle === 'plain'
 
   useLayoutEffect(() => {
     const { dataset } = document.documentElement
-    dataset.theme = state.theme
-    dataset.colorMode = lightDesk ? 'light' : state.colorMode
-  }, [state.theme, state.colorMode, lightDesk])
+    dataset.panelStyle = state.panelStyle
+    dataset.plainTone = state.plainTone
+    dataset.theme = plain ? 'graphite' : state.theme
+    dataset.colorMode = lightDesk && !plain ? 'light' : state.colorMode
+  }, [state.panelStyle, state.plainTone, plain, state.theme, state.colorMode, lightDesk])
   useLayoutEffect(() => {
     const { style } = document.documentElement
     const alpha = state.cardAlpha / 100
@@ -118,7 +130,8 @@ export function useAppearance(adapter: Adapter | null, ready = false, renderBack
       if (appearance === undefined) return
       const next = normalizeAppearance(appearance), previous = latest.current
       if (appearanceKeys.every(key => next[key] === previous[key])) return
-      if (appearanceWallpaperKeys.some(key => key !== 'backdropName' && next[key] !== previous[key])) ++pickSeq.current
+      if (next.panelStyle !== previous.panelStyle ||
+        appearanceWallpaperKeys.some(key => key !== 'backdropName' && next[key] !== previous[key])) ++pickSeq.current
       latest.current = next
       setState(next)
     })
@@ -132,19 +145,20 @@ export function useAppearance(adapter: Adapter | null, ready = false, renderBack
     void fetchSharedUiState(adapter).then(remote => {
       if (!active || !remote || remote.appearance) return
       const local = latest.current
-      if (local.theme !== 'violet' || local.colorMode !== 'dark' || local.backdropKind !== 'none') {
+      if (local.panelStyle !== 'plain' || local.plainTone !== 'apricot' || local.theme !== 'violet' ||
+        local.colorMode !== 'dark' || local.backdropKind !== 'none') {
         pushSharedUiState(adapter, { appearancePatch: { ...local } })
       }
     })
     return () => { active = false }
   }, [adapter, ready])
 
-  const enabled = state.backdropKind !== 'none' && (renderBackdrop || (preview && state.backdropKind === 'image'))
+  const enabled = !plain && state.backdropKind !== 'none' && (renderBackdrop || (preview && state.backdropKind === 'image'))
   const isBlob = enabled && state.backdropSource === 'blob'
   const blob = useBackdropBlob(isBlob ? state.backdropAssetId : '', backdropStore.read)
   const path = enabled && state.backdropSource === 'cep' ? state.backdropPath : ''
   const source = useMemo(() => path && adapter ? adapter.assetUrl(path) : blob === null ? '' : blob, [path, adapter, blob])
-  const backdrop = useOptimizedBackdropImage(source, state.backdropKind, state.backdropName, wallpaperRevision.current)
+  const backdrop = useOptimizedBackdropImage(source, plain ? 'none' : state.backdropKind, state.backdropName, wallpaperRevision.current)
   const backdropUrl = backdrop.url
 
   const hasBackground = renderBackdrop && !!backdropUrl
@@ -159,6 +173,7 @@ export function useAppearance(adapter: Adapter | null, ready = false, renderBack
     const previous = latest.current
     const next = normalizeAppearance({ ...previous, ...patch })
     const changed = appearanceKeys.filter(key => next[key] !== previous[key])
+    if (next.panelStyle !== previous.panelStyle) ++pickSeq.current
     // 选中同一路径也需要重试读取，取消选取则不影响正在播放的壁纸。
     if (patch.backdropKind !== undefined) wallpaperRevision.current++
     else if (!changed.length) return
@@ -167,6 +182,7 @@ export function useAppearance(adapter: Adapter | null, ready = false, renderBack
     if (!changed.length) return
     const appearancePatch: Record<string, unknown> = {}
     for (const key of changed) appearancePatch[key] = next[key]
+    if (patch.theme === 'violet' || patch.backdropKind === 'none') appearancePatch.panelStyle = next.panelStyle
     if (appearanceWallpaperKeys.some(key => key in appearancePatch)) {
       for (const key of appearanceWallpaperKeys) appearancePatch[key] = next[key]
     }
@@ -188,7 +204,7 @@ export function useAppearance(adapter: Adapter | null, ready = false, renderBack
     }
     if (seq !== pickSeq.current) { void backdropStore.remove(assetId).catch(console.warn); return }
     const video = file.type.startsWith('video/') || /\.(mp4|webm|mov|m4v|ogg)$/i.test(file.name)
-    update({ ...emptyBackdrop, backdropKind: video ? 'video' : 'image', backdropSource: 'blob',
+    update({ ...emptyBackdrop, panelStyle: 'personal', backdropKind: video ? 'video' : 'image', backdropSource: 'blob',
       backdropAssetId: assetId, backdropName: file.name })
   }
 
@@ -201,7 +217,7 @@ export function useAppearance(adapter: Adapter | null, ready = false, renderBack
       const file = paths[0]
       if (!file || seq !== pickSeq.current) return
       const video = /\.(mp4|webm|mov|m4v|avi|mkv)$/i.test(file)
-      update({ ...emptyBackdrop, backdropKind: video ? 'video' : 'image', backdropSource: 'cep',
+      update({ ...emptyBackdrop, panelStyle: 'personal', backdropKind: video ? 'video' : 'image', backdropSource: 'cep',
         backdropPath: file, backdropName: file.split(/[\\/]/).pop() || file })
     } catch (failure) {
       if (seq === pickSeq.current) setError(failure instanceof Error ? failure.message : String(failure))
@@ -392,6 +408,14 @@ export function AppearanceDialog({ open, dialogRef, adapter, appearance, saveErr
     </div>
 
     {open && <><div className="appearance-section">
+      <div className="style-picker" role="radiogroup" aria-label="面板主题">
+        {([['plain', '简约'], ['personal', '个性']] as const).map(([id, label]) =>
+          <label key={id} data-style={id} className={state.panelStyle === id ? 'is-selected' : ''}>
+            <span className="style-sample" aria-hidden="true"><i /><i /><i /><i /></span>
+            <span>{label}<input type="radio" name="panel-style" value={id}
+              checked={state.panelStyle === id} onChange={() => update({ panelStyle: id })} /></span>
+          </label>)}
+      </div>
       <div className="appearance-row-head">
         <span className="appearance-label">明暗模式</span>
         <div className="appearance-mode-group" role="radiogroup" aria-label="切换深色或亮色模式">
@@ -401,6 +425,17 @@ export function AppearanceDialog({ open, dialogRef, adapter, appearance, saveErr
             onClick={() => update({ colorMode: 'light' })}>亮色模式</button>
         </div>
       </div>
+      {state.panelStyle === 'plain' && <div className="plain-tones" role="radiogroup" aria-label="简约配色">
+        {([['apricot', '暖杏'], ['silver', '银灰'], ['rose', '豆沙']] as const).map(([id, name]) =>
+          <label key={id} data-tone={id} className={state.plainTone === id ? 'is-selected' : ''}>
+            <input type="radio" name="plain-tone" value={id} checked={state.plainTone === id}
+              onChange={() => update({ plainTone: id })} />
+            <span aria-hidden="true" />{name}
+          </label>)}
+      </div>}
+      {saveError && <Notice>外观尚未保存，面板会自动重试：{saveError}</Notice>}
+    </div>
+    {state.panelStyle === 'personal' && <><div className="appearance-section">
       <span className="appearance-label">主题色调</span>
       <div className="theme-swatches" role="radiogroup" aria-label="选择主题色调">
         {themes.map(theme => <button key={theme.id} type="button" className="theme-swatch"
@@ -439,7 +474,6 @@ export function AppearanceDialog({ open, dialogRef, adapter, appearance, saveErr
         <span className="appearance-preview-badge">{state.backdropKind === 'video' ? '动态视频壁纸' : '静态图片壁纸'}</span>
       </div>}
       {error && <Notice error>{error}</Notice>}
-      {saveError && <Notice>外观尚未保存，面板会自动重试：{saveError}</Notice>}
       {state.backdropKind !== 'none' && <div className="appearance-sliders">
         <div className="appearance-presets" role="group" aria-label="磨砂透明快捷预设">
           {glassPresets.map(({ label, values: preset }) => <button key={label} type="button"
@@ -463,6 +497,6 @@ export function AppearanceDialog({ open, dialogRef, adapter, appearance, saveErr
           </div>
         </div>
       </div>}
-    </div></>}
+    </div></>}</>}
   </dialog>
 }

@@ -294,7 +294,7 @@ def build_catalog(*, version: str, output_dir: Path, core_dir: Path | None, core
 
 
 def parse_mirrors(values: list[str], version: str) -> list[dict[str, str]]:
-    # 模型只在离线套件分发，不能把权重地址自动拼到公开仓库或第三方镜像。
+    # 常规组件只接受显式配置的镜像。MAM2 权重由专用清单指定作者地址。
     if not values:
         return []
     parsed = []

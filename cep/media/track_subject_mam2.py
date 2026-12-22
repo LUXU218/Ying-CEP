@@ -210,7 +210,7 @@ def main():
         import numpy as np
         import torch
         from PIL import Image
-        from matte_guidance import anchor_prompt, checked_frame_index, propagate, push_guided, stage_prompts
+        from matte_guidance import anchor_prompt, checked_frame_index, prompt_storage, propagate, push_guided, stage_prompts
         from mam2.config import load_config
         from mam2.inference import MattingAnything2
     except (ImportError, OSError) as error:
@@ -311,6 +311,10 @@ def main():
         anchor = anchor_prompt(prompts)
 
         class PngSequenceMatting(MattingAnything2):
+            def _add_prompt(self, state, prompt):
+                with prompt_storage(state):
+                    return super()._add_prompt(state, prompt)
+
             def _propagate(self, state, initial):
                 # run() has only submitted the principal anchor at this point.
                 stage_prompts(self.predictor, state, prompts, anchor)

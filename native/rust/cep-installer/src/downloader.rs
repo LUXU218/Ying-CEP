@@ -97,6 +97,11 @@ pub fn build_http_client() -> Result<Client, String> {
         if attempt.previous().len() >= 10 {
             return attempt.error("下载重定向次数过多。");
         }
+        if attempt.previous().first().is_some_and(|url| url.scheme() == "https")
+            && attempt.url().scheme() != "https"
+        {
+            return attempt.error("HTTPS 下载不能重定向到非加密地址。");
+        }
         match validate_download_url(attempt.url().as_str()) {
             Ok(()) => attempt.follow(),
             Err(err) => attempt.error(err),
@@ -212,7 +217,13 @@ pub fn download_with_resume(
     for attempt in 1..=30 {
         control.wait_if_paused()?;
         let url = &urls[mirror];
-        let label = format!("镜像源 {}/{}", mirror + 1, urls.len());
+        let label = if crate::mam2::CHECKPOINTS.iter().any(|item| &item.url == url) {
+            "Hugging Face · MAM2 作者仓库".to_owned()
+        } else if url.starts_with("https://github.com/LUXU218/Ying-CEP/releases/download/") {
+            "GitHub · 映运行库".to_owned()
+        } else {
+            format!("镜像源 {}/{}", mirror + 1, urls.len())
+        };
         let before = file_size(part)?.unwrap_or(0);
         let target = DownloadTarget { part, expected_size, expected_sha256, control, label: &label };
         match target.download(&client, url, before, &mut report) {
@@ -262,7 +273,8 @@ impl DownloadTarget<'_> {
         let mut req = client.get(url);
         if existing > 0 { req = req.header(RANGE, format!("bytes={existing}-")); }
 
-        let mut resp = req.send().map_err(|e| format!("网络连接失败：{e}"))?;
+        // 重定向后的临时签名地址不能出现在安装日志或用户截图中。
+        let mut resp = req.send().map_err(|e| format!("网络连接失败：{}", e.without_url()))?;
         let status = resp.status();
 
         if status == StatusCode::RANGE_NOT_SATISFIABLE {

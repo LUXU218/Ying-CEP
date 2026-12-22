@@ -1,0 +1,12 @@
+映 · Ying CEP / MAM2 手选主体抠图运行库
+
+本分包是映 · Ying CEP 安装器按需获取的应用组件，仅供本应用使用。安装时保留全套运行库及其配套许可。请勿单独发布为开发工具包。本文档与模型权重无关。MAM2 权重由安装器在用户选择后从作者的 Hugging Face 仓库直接获取。
+
+Python、PyTorch、NumPy、SciPy、OpenCV、torchvision 及其他依赖的原始许可随对应模块或其 dist-info 目录提供。MAM2 源码及引用项目见 matte/source/LICENSE 与 matte/source/THIRD_PARTY_NOTICES.md。不得删除第三方版权与许可声明。
+
+安装或使用 NVIDIA 运行库前请阅读相应条款。若不同意，请勿安装或使用。NVIDIA 及其许可方保留其知识产权，不授予独立分发或再许可 SDK 的权利。请遵守对逆向工程、修改、复制和分发的限制及适用的出口管制规定。应用的开源许可不适用于 NVIDIA 专有组件。
+
+CUDA Toolkit 12.8   https://docs.nvidia.com/cuda/archive/12.8.1/eula/index.html
+cuDNN               https://docs.nvidia.com/deeplearning/cudnn/backend/latest/reference/eula.html
+MAM2                https://github.com/ChenyiZhang007/Matting-Anything-2
+作者发布的模型       https://huggingface.co/Chenyi007/Matting-Anything-2

@@ -20,7 +20,8 @@ npm ci --ignore-scripts --prefix cep/integrations/layers
 npm run build --prefix cep/frontend -- --outDir "$out\frontend"
 
 $flags = @('-C','link-arg=/Brepro','-C','strip=debuginfo')
-$roots = @($repo, $out, $env:USERPROFILE, $env:CARGO_HOME, $env:RUSTUP_HOME)
+$roots = @($repo, $out, $env:USERPROFILE, $env:CARGO_HOME, $env:RUSTUP_HOME) |
+    Where-Object { $_ } | Sort-Object Length
 foreach ($root in $roots) {
     if ($root) {
         $flags += "--remap-path-prefix=$root=/build"
@@ -37,11 +38,12 @@ cargo build --locked --release --manifest-path native/rust/Cargo.toml -p aelocal
 [运行库清单](cep/packaging/public-runtime.json) 锁定媒体程序、辅助工具和声明文件的相对路径与 SHA-256。这些文件独立于本仓库编译的前端、服务、安装器和守卫。复用同版本运行库时，先核对官方发布页的 SHA-256，解压 Windows 核心 ZIP 到 `$sdk\release`，使该目录直接包含 `packages`。只用作输入的解包副本不会用于安装。
 
 ```powershell
-$version = '12.22.2'
+$version = '12.22.3'
 $zxp = "$sdk\release\packages\aeloc-cep-$version-core-cep.zxp"
 & "$sdk\ZXPSignCmd.exe" -verify $zxp -certInfo
 [IO.Compression.ZipFile]::ExtractToDirectory($zxp, "$out\runtime")
-py -3 -B cep/packaging/stage_public.py --frontend "$out\frontend" --runtime "$out\runtime" --binaries "$out\target\release" --guard "$out\guard" --output "$out\stage" --version $version
+$manager = "$out\runtime\runtime\installer\mam2"
+py -3 -B cep/packaging/stage_public.py --frontend "$out\frontend" --runtime "$out\runtime" --binaries "$out\target\release" --guard "$out\guard" --output "$out\stage" --version $version --manager $manager
 ```
 
 独立编译外部组件时，先核对来源、许可证和源代码。更换组件须同步更新对应的许可文件、源码包和运行库清单。FFmpeg 的准确版本和构建步骤在同一 Release 的 `FFmpeg-Source.zip`。用 `npm run dev --prefix cep/frontend` 启动开发服务器，在地址后加 `?mock=1` 可以在浏览器预览样例。发布构建排除浏览器演示数据和未被面板引用的样片。开发调试另见 [CEP 说明](cep/README.md)。
@@ -60,13 +62,34 @@ Copy-Item -LiteralPath "$out\target\release\AeLocalizerSetup.exe" -Destination "
 
 `kit` 中的安装器、清单和分包需一起保留。分发前加入使用说明、许可和对应源码，单独保留构建校验报告。按 [模型说明](MODELS.md) 确认授权后，才可用含锁定清单的媒体目录和语言模型目录生成另一套离线分包。勿把模型、测试工程、缓存、本机路径、签名密钥或开发者设置复制进核心版。
 
+## 添加 MAM2 选装项
+
+上面的步骤生成仅含核心的安装目录。要复用已发布的 MAM2 运行库，可下载同版四个 Runtime ZIP 到 `$out\parts`，核对 Release 摘要，从已验签的管理器提取四条运行库记录和模型锁。扩展清单必须在生成套件的校验文件之前完成。
+
+```powershell
+$cat = Get-Content -LiteralPath "$manager\installer-catalog.json" -Raw | ConvertFrom-Json
+$parts = @($cat.packages | Where-Object { $_.id -match '^runtime-mam2-[1-4]$' })
+ConvertTo-Json -InputObject $parts -Depth 12 | Set-Content -LiteralPath "$out\parts\runtime.json" -Encoding utf8NoBOM
+[IO.Compression.ZipFile]::ExtractToDirectory("$manager\packages\aeloc-cep-$version-pack-mam2.zip", "$out\lock")
+py -3 -B cep/packaging/mam2_catalog.py add "$out\kit" "$out\lock\models.matte.lock.json" --runtime "$out\parts"
+```
+
+需要重建运行库时，以已核验且有权使用的含模型离线套件为输入。`$offline` 指向含原始 `installer-catalog.json`、`packages` 和 `optional-manifests` 的目录，清单还未添加 MAM2 选装项。先执行以下步骤，再将生成的管理器目录传给 `stage_public.py --manager`，随后签名和生成核心清单。
+
+```powershell
+py -3 -B cep/packaging/mam2_catalog.py runtime $offline "$out\parts" $version
+py -3 -B cep/packaging/mam2_catalog.py manager $offline "$out\parts" "$out\manager" $version
+```
+
+核心版使用上面的 `add` 命令。含模型版在新的离线套件副本上执行 `add`，省去 `--runtime` 以复用配套精细抠图分包。两个权重始终来自 [作者仓库](https://huggingface.co/Chenyi007/Matting-Anything-2)，禁止混入发行包或 Release 附件。四个运行库分包按清单指定的版本、文件名和地址发布。自行制作的版本需核对来源、依赖和授权，重新生成清单并核验安装器中的固定校验信息。
+
 ## 常用检查
 
 ```powershell
 npm run check --prefix cep/frontend
 node --test tests/test_cep_local.cjs
 node --test cep/frontend/tests/tutorial-player-native.test.cjs
-py -3 -B -m unittest discover -s cep/packaging -p test_modular_catalog.py -v
+py -3 -B -m unittest discover -s cep/packaging -p 'test_*.py' -v
 cargo test --locked --release --manifest-path native/rust/Cargo.toml -p aelocalizer-cep-installer
 ```
 

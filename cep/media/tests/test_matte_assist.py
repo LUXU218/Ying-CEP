@@ -10,13 +10,32 @@ import numpy as np
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from matte_guidance import local_correction
+from matte_guidance import local_correction, prompt_storage
 from matte_preview import selection_images
 from matte_region import RegionError, region_path
 from track_subject import mask_alpha
 
 
 class MatteAssistTests(unittest.TestCase):
+    def test_prompts_use_the_compute_device_and_restore_tracking_storage(self):
+        state = dict(device="cuda:0", storage_device="cpu", offload_state_to_cpu=True)
+        with prompt_storage(state):
+            self.assertEqual(state["storage_device"], "cuda:0")
+        self.assertEqual(state["storage_device"], "cpu")
+        with self.assertRaisesRegex(ValueError, "invalid point"):
+            with prompt_storage(state):
+                raise ValueError("invalid point")
+        self.assertEqual(state["storage_device"], "cpu")
+        self.assertTrue(state["offload_state_to_cpu"])
+
+    def test_non_offloaded_prompt_does_not_change_device_or_state(self):
+        for device in ("cpu", "cuda:0"):
+            state = dict(device=device, storage_device=device, offload_state_to_cpu=False)
+            before = state.copy()
+            with prompt_storage(state):
+                self.assertEqual(state, before)
+            self.assertEqual(state, before)
+
     def test_growth_continues_until_the_patch_closes_or_reaches_the_search_limit(self):
         image = np.zeros((480, 2100, 4), np.uint8)
         image[210:240, 995:1240] = [90, 110, 130, 255]

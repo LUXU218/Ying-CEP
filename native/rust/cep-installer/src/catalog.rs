@@ -101,6 +101,7 @@ pub struct FeatureSelection {
     pub translate: bool,
     pub separation: bool,
     pub matte: bool,
+    pub mam2: bool,
     pub enhance: bool,
     pub enable_cuda: bool,
 }
@@ -126,9 +127,10 @@ impl FeatureSelection {
         Self { asr: true, enhance: true, enable_cuda, ..Self::default() }
     }
 
-    pub fn features(&self) -> [Feature; 5] {
+    pub fn features(&self) -> [Feature; 6] {
         let feature = |group, base, cuda, extras, selected| Feature { group, base, cuda, extras, selected };
         [
+            feature("mam2", crate::mam2::FEATURE, None, &[], self.mam2),
             feature("asr", "pack-asr", None, &[], self.asr),
             feature("translate", "pack-llm-translate", None, &[], self.translate),
             feature("separation", "pack-audio-separation", None, &[], self.separation),
@@ -143,13 +145,20 @@ impl FeatureSelection {
             "translate" => self.translate = selected,
             "separation" => self.separation = selected,
             "matte" => self.matte = selected,
+            "mam2" => {
+                self.mam2 = selected;
+                if selected { self.enable_cuda = true; }
+            }
             "enhance" => self.enhance = selected,
             _ => eprintln!("未知功能组：{group}"),
         }
     }
 
     pub fn requested_feature_ids(&self, catalog: &InstallerCatalog) -> Vec<String> {
-        self.features().into_iter().filter(|f| f.selected)
+        // 先完成普通分包，再发布启用手选主体的锁文件。其他组件失败时无需下载额外权重。
+        let mut features = self.features();
+        features.sort_by_key(|f| f.base == crate::mam2::FEATURE);
+        features.into_iter().filter(|f| f.selected)
             .flat_map(|f| {
                 std::iter::once(f.base)
                     .chain(f.cuda.filter(|_| self.enable_cuda))
@@ -184,7 +193,7 @@ impl<'a> InstallPlan<'a> {
         *self = Self { ordered_packages, ..Self::default() };
         let (mut data, mut largest) = (0u64, 0);
         for &pkg in &self.ordered_packages {
-            self.includes_cuda_runtime |= pkg.id == "runtime-torch-cuda";
+            self.includes_cuda_runtime |= pkg.id == "runtime-torch-cuda" || pkg.id == crate::mam2::FEATURE;
             self.includes_py_cpu_runtime |= pkg.id == "runtime-py-cpu";
             if installed.contains(&pkg.id) {
                 self.already_installed_ids.push(pkg.id.clone());
@@ -238,6 +247,7 @@ impl InstallerCatalog {
         if catalog.vc_redist.as_ref().is_some_and(|vc| !filename(&vc.filename)) {
             return Err("VC++ 运行库文件名无效。".into());
         }
+        crate::mam2::validate_catalog(&catalog)?;
         Ok(catalog)
     }
 
@@ -249,6 +259,12 @@ impl InstallerCatalog {
     pub fn package(&self, id: &str) -> Option<&PackageSpec> { self.packages.iter().find(|p| p.id == id) }
 
     pub fn package_urls(&self, pkg: &PackageSpec) -> Vec<String> {
+        if let Some(item) = crate::mam2::checkpoint(&pkg.id) {
+            return vec![item.url.clone()];
+        }
+        if pkg.id == crate::mam2::FEATURE || pkg.id.starts_with("runtime-mam2-") {
+            return pkg.urls.clone();
+        }
         let mut seen = BTreeSet::new();
         let mirrors = self.mirrors.iter().map(|m| m.base_url.trim_end_matches('/'))
             .filter(|base| !base.is_empty()).map(|base| format!("{base}/{}", pkg.filename));

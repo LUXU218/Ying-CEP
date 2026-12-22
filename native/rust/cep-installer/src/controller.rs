@@ -60,7 +60,7 @@ pub fn run_gui(
     let mut selection = FeatureSelection::recommended(env.has_nvidia_gpu);
     if ids.contains("core-cep") {
         for feature in selection.features() {
-            selection.set_feature(feature.group, feature.installed(ids));
+            selection.set_feature(feature.group, feature.installed(ids) && !crate::mam2::manager_only(&catalog));
         }
         selection.enable_cuda |= ids.contains("runtime-torch-cuda");
     }
@@ -145,12 +145,20 @@ fn bind_actions(ui: &Window, state: Shared) {
     on!(on_toggle_cuda, |win, app, enabled| {
         let mut s = app.lock().unwrap();
         s.selection.enable_cuda = enabled;
+        if !enabled { s.selection.mam2 = false; }
         s.sync(&win);
     });
     on!(on_toggle_feature, |win, app, id, selected| {
         let mut s = app.lock().unwrap();
         s.selection.set_feature(id.as_str(), selected);
+        if id == "matte" && !selected && crate::mam2::uses_matte(&s.catalog) { s.selection.mam2 = false; }
+        if id == "mam2" && selected && !win.get_has_nvidia() {
+            toast(&win, "未检测到 NVIDIA 显卡。MAM2 运行时需要支持 BF16 的 NVIDIA 显卡。", false);
+        }
         s.sync(&win);
+    });
+    on!(on_open_mam2_source, |_win, _app| {
+        win_ui::open_mam2_source()?;
     });
     on!(on_toggle_keep_archives, |win, app, _keep| {
         app.lock().unwrap().sync(&win);
@@ -162,6 +170,7 @@ fn bind_actions(ui: &Window, state: Shared) {
         let path = dir.join("installer-catalog.json");
         if path.try_exists().map_err(|e| format!("无法访问 {}：{e}", path.display()))? {
             s.catalog = InstallerCatalog::load_from_file(&path)?;
+            if s.catalog.package(crate::mam2::FEATURE).is_none() { s.selection.mam2 = false; }
             s.packages = package_status(Path::new(&s.data_root), &s.cep_dir, &s.catalog);
             win.set_catalog_source_hint(format!("离线清单：{}", dir.display()).into());
         }
@@ -214,7 +223,7 @@ fn bind_actions(ui: &Window, state: Shared) {
             move |control, report| execute_install(&req, control, report),
             |ui, state, out| {
                 state.reload(ui);
-                ui.set_result_title("AeLocalizer · 映 安装成功！".into());
+                ui.set_result_title("安装完成".into());
                 ui.set_result_summary(format!(
                     "本次安装 {} 个组件，跳过已装 {} 个。模型目录位于 {}。{}{}",
                     out.installed_ids.len(), out.skipped_ids.len(), out.data_root, out.vc_redist_status, preservation_summary(&out.preserved_notes),
@@ -235,6 +244,7 @@ fn bind_actions(ui: &Window, state: Shared) {
             move |_, _| uninstall_packages(cfg.managed_model_root()?, &cep, &config, targets, &catalog, true),
             move |ui, state, out| {
                 state.selection.set_feature(group.as_str(), false);
+                if out.removed_ids.iter().any(|id| id == crate::mam2::FEATURE) { state.selection.mam2 = false; }
                 state.reload(ui);
                 toast(ui, format!("已卸载 {} 个组件，释放 {}。{}", out.removed_ids.len(), format_bytes(out.freed_bytes),
                     preservation_summary(&out.preserved_notes)), !out.preserved_notes.is_empty());
@@ -360,6 +370,7 @@ fn task<T: Send + 'static>(
     ui.set_transfer_cancellable(cancellable);
     ui.set_transfer_paused(false);
     show_progress(ui, ProgressUpdate::new(0.0, title, ""));
+    ui.set_task_page(page);
     ui.set_active_page(1);
     thread::spawn(move || {
         let result = work(&control, &mut |p| {
@@ -397,14 +408,15 @@ fn show_environment(ui: &Window, env: &EnvironmentCheck) {
     ui.set_has_nvidia(env.has_nvidia_gpu);
     ui.set_vc_summary(if env.vc_redist_installed { "VC++ 运行库已就绪" } else { "将自动补装 VC++" }.into());
     ui.set_ae_pref_hint(match env.ae_script_pref_enabled {
-        Some(true) => "✓ 已检测到 AE 开启了脚本写入和网络访问权限。",
-        Some(false) => "⚠ 当前 AE 尚未开启此权限，请在首选项中勾选。",
-        None => "首次使用前请确认已在 AE 首选项中勾选该选项。",
+        Some(true) => "已开启脚本写入和网络访问权限",
+        Some(false) => "未开启脚本写入和网络访问权限，请检查 AE 首选项",
+        None => "未检测到权限状态，请在 AE 首选项中确认",
     }.into());
     let drives: Vec<_> = env.drives.iter().map(|d| DriveItem {
         folder: if env.recommended_data_root.starts_with(&d.letter) { env.recommended_data_root.as_str().into() }
                 else { format!(r"{}:\AeLocalizerData", d.letter).into() },
         letter: d.letter.as_str().into(), free_text: format_bytes(d.free_bytes).into(),
+        used: if d.total_bytes == 0 { 0.0 } else { d.total_bytes.saturating_sub(d.free_bytes) as f32 / d.total_bytes as f32 },
         fs_name: d.file_system.as_str().into(), recommended: env.recommended_data_root.starts_with(&d.letter),
         blocked: d.is_fat32_blocked,
     }).collect();
@@ -442,6 +454,8 @@ impl State {
                 .saturating_add(cuda.map_or(0, |p| p.installed_bytes))
                 .saturating_add(feature.extras.iter().map(|&id| size(id)).sum::<u64>());
             if feature.group == "translate" { bytes = bytes.saturating_add(size("runtime-llama")); }
+            let mam2 = feature.group == "mam2";
+            if mam2 { bytes += crate::mam2::CHECKPOINTS.iter().map(|w| w.bytes).sum::<u64>(); }
             let separation = feature.group == "separation";
             let mut size_text = format_bytes(bytes);
             if separation && !self.packages.installed.contains("runtime-py-cpu") { size_text.push_str(" + 共享库"); }
@@ -450,9 +464,22 @@ impl State {
                 (true, false) => "CPU 兼容模式",
                 _ => &package.hardware_hint,
             };
+            let (name, summary, device) = match feature.group {
+                "mam2" => ("MAM2 手选主体抠图", "点选或框选主体", "NVIDIA BF16"),
+                "asr" => ("语音转字幕", "人声转写与时间对齐", ""),
+                "translate" => ("离线字幕翻译", "Qwen3 本地翻译", ""),
+                "separation" => ("人声与伴奏分离", "分离两条音轨", if enabled { "CUDA" } else { "CPU" }),
+                "matte" if cuda.is_some() => ("图片与视频精细抠图", "自动抠图与修补", "CUDA"),
+                "matte" => ("图片抠图与修补", "人像、跟踪与背景修补", ""),
+                "enhance" if cuda.is_some() => ("超分与高画质补帧", "放大与补帧", "CUDA"),
+                "enhance" => ("超分与轻量补帧", "放大画面与平滑运动", ""),
+                _ => (package.name.as_str(), package.summary.as_str(), hint),
+            };
             Some(FeatureCard {
-                id: feature.group.into(), name: package.name.as_str().into(), summary: package.summary.as_str().into(),
-                size_text: size_text.into(), hardware_hint: hint.into(), selected: feature.selected,
+                id: feature.group.into(), name: name.into(), summary: summary.into(),
+                size_text: size_text.into(), hardware_hint: device.into(),
+                selected: feature.selected || (feature.group == "matte" && self.selection.mam2
+                    && crate::mam2::uses_matte(&self.catalog)),
                 installed: feature.installed(&self.packages.installed), cuda_enhanced: cuda.is_some() || separation && enabled,
             })
         }).collect()
@@ -465,6 +492,9 @@ impl State {
         ui.set_app_version(self.catalog.version.as_str().into());
         ui.set_enable_cuda(self.selection.enable_cuda);
         ui.set_offers_cuda(self.catalog.package("runtime-torch-cuda").is_some());
+        ui.set_has_mam2(self.catalog.package(crate::mam2::FEATURE).is_some());
+        ui.set_has_core(self.catalog.package("core-cep").is_some());
+        ui.set_mam2_reuses_matte(crate::mam2::uses_matte(&self.catalog));
         ui.set_data_root_input(self.data_root.as_str().into());
         ui.set_selected_drive(self.data_root.chars().next().map(|c| c.to_ascii_uppercase().to_string()).unwrap_or_default().into());
         ui.set_features(slint::ModelRc::new(VecModel::from(self.feature_cards())));
@@ -480,38 +510,58 @@ impl State {
                 ui.set_path_ok(false);
                 ui.set_path_has_warning(false);
                 ui.set_path_feedback(err.as_str().into());
+                ui.set_install_size("—".into());
+                ui.set_download_size("—".into());
                 ui.set_plan_summary(err.into());
                 return;
             }
         };
         let preview = plan.ordered_packages.iter().any(|pkg| !pkg.valid_digests());
-        let offline_only = plan.ordered_packages.iter().any(|pkg| self.catalog.package_urls(pkg).is_empty());
+        let offline_only = plan.to_install.iter().any(|pkg| self.catalog.package_urls(pkg).is_empty());
+        let mam2 = ids.iter().any(|id| id == crate::mam2::FEATURE);
+        let local = |name: &str| self.offline.as_ref().is_some_and(|dir| {
+            dir.join(name).is_file() || dir.join("packages").join(name).is_file()
+        });
+        let online: u64 = plan.to_install.iter()
+            .filter(|pkg| !self.catalog.package_urls(pkg).is_empty() && !local(&pkg.filename))
+            .map(|pkg| pkg.archive_bytes).sum();
+        let manager = crate::mam2::manager_only(&self.catalog);
+        let needs_kit = manager && plan.to_install.iter()
+            .any(|pkg| self.catalog.package_urls(pkg).is_empty() && !local(&pkg.filename));
+        let moved = manager && !self.active_paths().is_ok_and(|cfg| cfg.data_root == self.data_root);
         ui.set_offline_source_text(match (&self.offline, preview) {
             (_, true) => "仅预览，安装前请导入含有效校验值的 installer-catalog.json。".into(),
-            (Some(_), false) if offline_only => "从本地校验并安装所选组件".into(),
+            _ if moved => "请保留当前安装目录，更换位置请使用迁移功能。".into(),
+            _ if needs_kit => "所选组件需要离线包，请导入完整安装目录。".into(),
+            _ if manager && ids.is_empty() => "可直接勾选 MAM2，安装其他模型请先导入离线包。".into(),
+            (Some(_), false) if mam2 && online > 0 => "优先复用已校验的本地文件".into(),
+            (Some(_), false) if offline_only => "使用本地安装包".into(),
             (None, false) if offline_only => "所选组件需要本地安装包，请导入离线包目录。".into(),
-            (Some(dir), false) => format!("优先校验本地安装包，缺少时从清单下载：{}", dir.display()).into(),
+            (Some(_), false) => "优先复用已校验的本地文件".into(),
             (None, false) => "当前使用在线多源断点续传下载，也可导入本地离线包。".into(),
         });
         let keep_archives = ui.get_keep_archives();
+        ui.set_install_size(format_bytes(plan.total_installed_bytes).into());
+        ui.set_download_size(if online == 0 { "无需下载".into() } else { format_bytes(online).into() });
         let v = check_target(&self.data_root, &self.cep_dir, plan.required_data_bytes(keep_archives), plan.cep_required_bytes);
-        ui.set_catalog_ready(!preview && (!offline_only || self.offline.is_some()));
+        ui.set_catalog_ready(!preview && (!offline_only || self.offline.is_some())
+            && !moved && !needs_kit && (!manager || !ids.is_empty()));
         ui.set_path_ok(v.ok);
         ui.set_suggested_short_path(v.suggested_short_path.unwrap_or_default().into());
         ui.set_path_has_warning(v.ok && !v.issues.is_empty());
         let feedback = if !v.issues.is_empty() {
-            let messages = v.issues.iter().filter(|i| v.ok || i.severity == crate::validator::IssueSeverity::Error)
-                .map(|i| i.message.as_str()).collect::<Vec<_>>().join(" ");
-            format!("{} {messages}", if v.ok { "⚠" } else { "✖" })
+            v.issues.iter().filter(|i| v.ok || i.severity == crate::validator::IssueSeverity::Error)
+                .map(|i| i.message.as_str()).collect::<Vec<_>>().join(" ")
         } else {
             let fs = v.file_system.as_deref().unwrap_or("未知");
             let free = v.free_bytes.map(format_bytes).unwrap_or_else(|| "未知".into());
-            let need = if v.required_bytes > 0 { format!("数据盘含下载暂存约需 {}", format_bytes(v.required_bytes)) }
+            let need = if v.required_bytes > 0 { format!("含暂存需 {} 空间", format_bytes(v.required_bytes)) }
                 else { "数据盘无需额外空间".into() };
-            format!("✓ 目录可用（{fs} · 剩余 {free}，{need}）")
+            format!("{fs}   ·   可用 {free}   ·   {need}")
         };
         ui.set_path_feedback(feedback.into());
-        ui.set_plan_summary(plan_summary(&plan, core, self.offline.is_some()).into());
+        ui.set_plan_summary(if manager && ids.is_empty() { "请选择模型".into() }
+            else { plan_summary(&plan, core).into() });
     }
 
     fn validate_migration(&self, ui: &Window, input: &str) {
@@ -526,8 +576,8 @@ impl State {
             let check = check_target(path, &self.cep_dir, total.saturating_add(512 * 1024 * 1024), 0);
             ui.set_migrate_path_ok(check.ok);
             match check.ensure_valid() {
-                Err(err) => format!("✖ {err}"),
-                Ok(()) => format!("✓ 需迁移约 {}，目标盘空间充足。{}", format_bytes(total),
+                Err(err) => err,
+                Ok(()) => format!("需迁移约 {}，目标盘空间充足。{}", format_bytes(total),
                     check.issues.first().map_or("", |i| &i.message)),
             }
         } else {
@@ -537,22 +587,13 @@ impl State {
     }
 }
 
-fn plan_summary(plan: &InstallPlan, core: bool, offline: bool) -> String {
-    let action = match plan.to_install.as_slice() {
-        [] => return "所选组件已有安装记录。开始安装后会核验文件，按需修复缺失或损坏的组件。".into(),
-        [pkg] if pkg.id == "core-cep" && core => "待更新：AE 插件本体（保留词典、壁纸和预设）".into(),
-        [pkg] if pkg.id == "core-cep" => "待安装：AE 插件本体（可随时补装 AI 模型）".into(),
-        list => format!("待安装 {} 项", list.len()),
-    };
-    let shared = match (plan.includes_cuda_runtime, plan.includes_py_cpu_runtime) {
-        (true, true) => "（共享 CUDA 与 Python 运行库）",
-        (true, false) => "（共享 CUDA 加速引擎）",
-        (false, true) => "（共享 Python 运行库）",
-        _ => "",
-    };
-    let source = if offline { "安装包" } else { "下载" };
-    format!("{action} · {source}约 {} · 安装占用约 {}{shared}",
-        format_bytes(plan.total_download_bytes), format_bytes(plan.total_installed_bytes))
+fn plan_summary(plan: &InstallPlan, core: bool) -> String {
+    match plan.to_install.as_slice() {
+        [] => "检查并修复".into(),
+        [pkg] if pkg.id == "core-cep" && core => "更新核心".into(),
+        [pkg] if pkg.id == "core-cep" => "核心扩展".into(),
+        list => format!("{} 个组件", list.len()),
+    }
 }
 
 fn refresh_storage(ui: &Window, state: &Shared) -> Result<(), String> {

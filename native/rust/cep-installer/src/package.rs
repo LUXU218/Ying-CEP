@@ -10,7 +10,7 @@ use crate::paths::{
 use chrono::Utc;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File};
-use std::io;
+use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use tempfile::TempDir;
 use zip::ZipArchive;
@@ -37,6 +37,67 @@ pub(crate) fn extract_package_atomically(
     let staging = tempfile::Builder::new().prefix(".staging-").tempdir_in(staging_parent)
         .map_err(|e| format!("无法创建解压暂存目录 {}：{e}", staging_parent.display()))?;
     let stage_dir = staging.path();
+    let extracted_files = if let Some(item) = crate::mam2::checkpoint(&pkg.id) {
+        item.validate(pkg)?;
+        let name = item.relative();
+        let output = win_long_path(stage_dir.join(&name));
+        fs::create_dir_all(output.parent().ok_or("模型文件缺少父目录")?)
+            .map_err(|e| format!("创建 MAM2 暂存目录失败：{e}"))?;
+        copy_checkpoint(archive_path, &output, item.bytes, control, &mut on_entry)?;
+        vec![name]
+    } else {
+        extract_zip(archive_path, stage_dir, control, on_entry)?
+    };
+    if pkg.id == crate::mam2::FEATURE && extracted_files != ["models.matte.lock.json"] {
+        return Err("MAM2 配置包应只含模型校验清单。".into());
+    }
+
+    if extracted_files.is_empty() { return Err(format!("组件 {} 没有可安装的文件。", pkg.name)); }
+    if pkg.target == PackageTarget::CepExtension { verify_cep_owner(stage_dir, &[])?; }
+    // 从解压落盘的文件读取一次摘要，供关键文件校验、安装记录和事务回滚共用。
+    let snapshot = Snapshot::read(stage_dir)?;
+    if snapshot.files.len() != extracted_files.len()
+        || extracted_files.iter().any(|file| !snapshot.files.contains_key(&file_key(file)))
+    {
+        return Err(format!("组件 {} 的暂存文件已变化。", pkg.name));
+    }
+    for vf in &pkg.verify_files {
+        let Some(file) = snapshot.files.get(&file_key(&vf.path)) else {
+            return Err(format!("安装包 {} 解压后缺少关键文件：{}", pkg.name, vf.path));
+        };
+        if let Some(hash) = &vf.sha256
+            && (!crate::downloader::valid_sha256(hash) || !file.sha256.eq_ignore_ascii_case(hash.trim()))
+        {
+            return Err(format!("安装包 {} 关键文件哈希校验失败：{}", pkg.name, vf.path));
+        }
+    }
+    Ok(StagedPackage { staging, files: extracted_files, snapshot })
+}
+
+// 官方 .pt 文件自身可能使用 ZIP 容器。必须原样保存，并由暂存快照再次校验。
+fn copy_checkpoint(
+    input: &Path, output: &Path, bytes: u64, control: &TransferControl, progress: &mut impl FnMut(usize, usize),
+) -> Result<(), String> {
+    let mut src = File::open(input).map_err(|e| format!("无法读取 MAM2 文件：{e}"))?;
+    let mut dest = File::create_new(output).map_err(|e| format!("无法暂存 MAM2 文件：{e}"))?;
+    let mut buf = vec![0; 1024 * 1024];
+    let mut copied = 0;
+    loop {
+        control.wait_if_paused()?;
+        let n = src.read(&mut buf).map_err(|e| format!("读取 MAM2 权重失败：{e}"))?;
+        if n == 0 { break; }
+        copied += n as u64;
+        if copied > bytes { return Err("MAM2 权重超过预期大小。".into()); }
+        dest.write_all(&buf[..n]).map_err(|e| format!("写入 MAM2 权重失败：{e}"))?;
+        if copied % (16 * 1024 * 1024) == 0 || copied == bytes { progress(copied as usize, bytes as usize); }
+    }
+    if copied != bytes { return Err("MAM2 权重文件不完整。".into()); }
+    dest.flush().map_err(|e| format!("保存 MAM2 权重失败：{e}"))
+}
+
+fn extract_zip(
+    archive_path: &Path, stage_dir: &Path, control: &TransferControl, mut on_entry: impl FnMut(usize, usize),
+) -> Result<Vec<String>, String> {
     let file = File::open(archive_path)
         .map_err(|e| format!("无法打开压缩包 {}：{e}", archive_path.display()))?;
     let mut archive = ZipArchive::new(file)
@@ -66,27 +127,7 @@ pub(crate) fn extract_package_atomically(
         }
         if i % 40 == 0 || i + 1 == total { on_entry(i + 1, total); }
     }
-
-    if extracted_files.is_empty() { return Err(format!("组件 {} 没有可安装的文件。", pkg.name)); }
-    if pkg.target == PackageTarget::CepExtension { verify_cep_owner(stage_dir, &[])?; }
-    // 从解压落盘的文件读取一次摘要，供关键文件校验、安装记录和事务回滚共用。
-    let snapshot = Snapshot::read(stage_dir)?;
-    if snapshot.files.len() != extracted_files.len()
-        || extracted_files.iter().any(|file| !snapshot.files.contains_key(&file_key(file)))
-    {
-        return Err(format!("组件 {} 的暂存文件已变化。", pkg.name));
-    }
-    for vf in &pkg.verify_files {
-        let Some(file) = snapshot.files.get(&file_key(&vf.path)) else {
-            return Err(format!("安装包 {} 解压后缺少关键文件：{}", pkg.name, vf.path));
-        };
-        if let Some(hash) = &vf.sha256
-            && (!crate::downloader::valid_sha256(hash) || !file.sha256.eq_ignore_ascii_case(hash.trim()))
-        {
-            return Err(format!("安装包 {} 关键文件哈希校验失败：{}", pkg.name, vf.path));
-        }
-    }
-    Ok(StagedPackage { staging, files: extracted_files, snapshot })
+    Ok(extracted_files)
 }
 
 pub(crate) struct PublishedPackage {

@@ -19,4 +19,6 @@
 
 ## 可选组件
 
-GitHub 核心安装包不附模型。含模型套件仅用于非商业分享，完整条款、来源和限制见 [模型说明](MODELS.md) 及该套件的许可证目录。单独使用任一组件时，请检查该组件自身的授权。
+GitHub 核心安装包不附模型。MAM2 的两个权重由用户选择后从[作者的 Hugging Face 仓库](https://huggingface.co/Chenyi007/Matting-Anything-2)直接下载。[上游代码](https://github.com/ChenyiZhang007/Matting-Anything-2)及各依赖保留原有许可。四个 MAM2 Runtime ZIP 为本应用配套运行库，包含 Python、PyTorch、SciPy、CUDA 和 cuDNN 等组件。各分包的 `matte/notices` 中附有运行库使用说明。请保留依赖目录内的第三方许可。
+
+含模型套件仅用于非商业分享，完整条款、来源和限制见 [模型说明](MODELS.md) 及该套件的许可证目录。单独使用任一组件时，请检查该组件自身的授权。

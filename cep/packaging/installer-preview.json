@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "product": "AeLocalizer-CEP",
-  "version": "12.22.2",
+  "version": "12.22.3",
   "minVcRedistVersion": "14.44.35211.00",
   "packages": [
     {
@@ -26,7 +26,7 @@
       "archiveBytes": 146800640,
       "installedBytes": 162529280,
       "fileCount": 100,
-      "filename": "aeloc-cep-12.22.2-core-cep.zip",
+      "filename": "aeloc-cep-12.22.3-core-cep.zip",
       "sha256": ""
     },
     {
@@ -54,7 +54,7 @@
       "archiveBytes": 2097152,
       "installedBytes": 9247732,
       "fileCount": 6,
-      "filename": "aeloc-cep-12.22.2-runtime-media-locks.zip",
+      "filename": "aeloc-cep-12.22.3-runtime-media-locks.zip",
       "sha256": ""
     },
     {
@@ -82,7 +82,7 @@
       "archiveBytes": 29360128,
       "installedBytes": 57671680,
       "fileCount": 19,
-      "filename": "aeloc-cep-12.22.2-runtime-llama.zip",
+      "filename": "aeloc-cep-12.22.3-runtime-llama.zip",
       "sha256": ""
     },
     {
@@ -106,7 +106,7 @@
       "archiveBytes": 398458880,
       "installedBytes": 916455424,
       "fileCount": 21313,
-      "filename": "aeloc-cep-12.22.2-runtime-py-cpu.zip",
+      "filename": "aeloc-cep-12.22.3-runtime-py-cpu.zip",
       "sha256": ""
     },
     {
@@ -130,7 +130,7 @@
       "archiveBytes": 73400320,
       "installedBytes": 167772160,
       "fileCount": 1850,
-      "filename": "aeloc-cep-12.22.2-runtime-onnx-cpu.zip",
+      "filename": "aeloc-cep-12.22.3-runtime-onnx-cpu.zip",
       "sha256": ""
     },
     {
@@ -157,7 +157,7 @@
       "archiveBytes": 2726297600,
       "installedBytes": 4606394368,
       "fileCount": 5993,
-      "filename": "aeloc-cep-12.22.2-runtime-torch-cuda.zip",
+      "filename": "aeloc-cep-12.22.3-runtime-torch-cuda.zip",
       "sha256": ""
     },
     {
@@ -186,7 +186,7 @@
       "archiveBytes": 2431647744,
       "installedBytes": 2431647744,
       "fileCount": 37,
-      "filename": "aeloc-cep-12.22.2-pack-asr.zip",
+      "filename": "aeloc-cep-12.22.3-pack-asr.zip",
       "sha256": ""
     },
     {
@@ -210,7 +210,7 @@
       "archiveBytes": 2497708032,
       "installedBytes": 2497708032,
       "fileCount": 2,
-      "filename": "aeloc-cep-12.22.2-pack-llm-translate.zip",
+      "filename": "aeloc-cep-12.22.3-pack-llm-translate.zip",
       "sha256": ""
     },
     {
@@ -240,7 +240,7 @@
       "archiveBytes": 913309696,
       "installedBytes": 913309696,
       "fileCount": 3,
-      "filename": "aeloc-cep-12.22.2-pack-audio-separation.zip",
+      "filename": "aeloc-cep-12.22.3-pack-audio-separation.zip",
       "sha256": ""
     },
     {
@@ -274,7 +274,7 @@
       "archiveBytes": 367001600,
       "installedBytes": 409993216,
       "fileCount": 1854,
-      "filename": "aeloc-cep-12.22.2-pack-matte-basic.zip",
+      "filename": "aeloc-cep-12.22.3-pack-matte-basic.zip",
       "sha256": ""
     },
     {
@@ -303,7 +303,7 @@
       "archiveBytes": 1950351360,
       "installedBytes": 1982300613,
       "fileCount": 4100,
-      "filename": "aeloc-cep-12.22.2-pack-matte-cuda.zip",
+      "filename": "aeloc-cep-12.22.3-pack-matte-cuda.zip",
       "sha256": ""
     },
     {
@@ -332,7 +332,7 @@
       "archiveBytes": 72351744,
       "installedBytes": 72351744,
       "fileCount": 27,
-      "filename": "aeloc-cep-12.22.2-pack-enhance-basic.zip",
+      "filename": "aeloc-cep-12.22.3-pack-enhance-basic.zip",
       "sha256": ""
     },
     {
@@ -363,7 +363,7 @@
       "archiveBytes": 99614720,
       "installedBytes": 99614720,
       "fileCount": 29,
-      "filename": "aeloc-cep-12.22.2-pack-enhance-cuda.zip",
+      "filename": "aeloc-cep-12.22.3-pack-enhance-cuda.zip",
       "sha256": ""
     },
     {
@@ -391,7 +391,7 @@
       "archiveBytes": 31457280,
       "installedBytes": 31457280,
       "fileCount": 3,
-      "filename": "aeloc-cep-12.22.2-pack-transitions.zip",
+      "filename": "aeloc-cep-12.22.3-pack-transitions.zip",
       "sha256": ""
     }
   ]

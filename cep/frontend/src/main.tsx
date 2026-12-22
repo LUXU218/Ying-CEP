@@ -35,6 +35,7 @@ import './styles.css'
 import './workbench.css'
 import './media-desk.css'
 import './effects.css'
+import './plain.css'
 
 const pages = [
   { id: 'localization', icon: 'translate', label: '汉化', panelName: '映 · 汉化', desc: '实时汉化与词典' },
@@ -587,6 +588,7 @@ function App({ adapter }: { adapter: Adapter }) {
     clockVideo.phase === 'paused-ready') ? clockVideo.generation : undefined
   const clockHasOwnBackdrop = clockVideoGrant !== undefined || (lockedPage === 'clock' && clockWallpaperKind === 'image')
   const appearance = useAppearance(adapter, Boolean(capabilities), !clockHasOwnBackdrop, theme.open, desk.style === 'c')
+  const plain = appearance.state.panelStyle === 'plain'
   const attemptedDeliveries = useRef(new Set<string>()).current
   const closeInProgress = useRef(false)
   const panelCloseTimer = useRef<number | null>(null)
@@ -1337,7 +1339,7 @@ function App({ adapter }: { adapter: Adapter }) {
     return <dialog ref={settingsDialog} className="detach-dialog ying-settings" aria-label="设置">
       <div className="card-heading"><h2>设置</h2>
         <form method="dialog"><IconButton type="submit" icon="close" label="关闭设置" className="quiet" /></form></div>
-      <DeskStyles desk={desk} />
+      <DeskStyles desk={desk} plain={plain} />
       <div className="ying-options">
         <IconButton icon="spark" label="主题与背景" onClick={theme.show}>主题</IconButton>
         <IconButton icon="package" label="模型换盘与缓存管理" onClick={storage.show}>模型与缓存</IconButton>
@@ -1366,7 +1368,7 @@ function App({ adapter }: { adapter: Adapter }) {
         </div>
       })}</div>
     </dialog>
-  }, [desk.style, timer.show, rail, openShortcut, openIntegration, theme.show, storage.show, detach.show])
+  }, [desk.style, plain, timer.show, rail, openShortcut, openIntegration, theme.show, storage.show, detach.show])
 
   const background = useMemo(() => <>
     {!clockHasOwnBackdrop && <AppearanceBackdrop state={appearance.state} url={appearance.backdropUrl}
@@ -1435,7 +1437,7 @@ function App({ adapter }: { adapter: Adapter }) {
         <IconButton icon="retry" label="重新连接" onClick={reconnect} />
       </div>}
       {atHome && <Home key={desk.style} desk={desk} selection={selection} settings={openSettings} open={openTool}
-        openQuick={openQuick} backdrop={appearance.backdropUrl ? theme.show : undefined}
+        openQuick={openQuick} plain={plain} backdrop={plain || appearance.backdropUrl ? theme.show : undefined}
         menu={showSwitcher} refresh={refresh} refreshing={refreshing} />}
       {visiblePage === 'localization' && <>
         {localizationReadError && <Notice error>{localizationReadError}</Notice>}
@@ -1443,7 +1445,7 @@ function App({ adapter }: { adapter: Adapter }) {
           selection={selection} refresh={refresh} refreshing={refreshing} />
       </>}
       {visiblePage === 'media' && <Media adapter={adapter} capabilities={capabilities} page={mediaPage} primaryPage={primaryMediaPage.current} deskStyle={desk.style}
-        hasBackdrop={Boolean(appearance.backdropUrl)}
+        hasBackdrop={plain || Boolean(appearance.backdropUrl)}
         changePage={setMediaPage} job={mediaJob}
         jobs={history} selection={(mediaPage === 'matte' ? detachedMatte : detached) ?? selection} detached={!!detached}
         selectFiles={selectFiles} clearFiles={clearFiles} range={range} changeRange={setRange} refresh={refresh} refreshing={refreshing}
@@ -1466,7 +1468,7 @@ function App({ adapter }: { adapter: Adapter }) {
         initialTool={toolTab} onTool={setToolTab} titleSlot={titleSlot}
         host={adapter.host} request={capabilities ? adapter.request : undefined} selection={selection} refresh={refresh} />}
       {visiblePage === 'clock' && <ClockStudio adapter={adapter} ready={Boolean(capabilities)} selection={selection}
-        standalone onVideoState={onClockVideoState} videoGrant={clockVideoGrant} />}
+        standalone plain={plain} onVideoState={onClockVideoState} videoGrant={clockVideoGrant} />}
     </main>
     </div>
     {!lockedPage && <DeskFooter home={atHome} open={openTool} running={jobsRunning} tasks={tasks.show} timer={timer.show} />}
@@ -1477,7 +1479,7 @@ function App({ adapter }: { adapter: Adapter }) {
         <form method="dialog"><IconButton type="submit" icon="close" label="关闭计时" className="quiet" /></form>
       </div>
       {timer.open && <><TimerControls /><ClockStudio adapter={adapter} ready={Boolean(capabilities)} selection={selection}
-        onVideoState={onClockVideoState} videoGrant={clockVideoGrant} /></>}
+        plain={plain} onVideoState={onClockVideoState} videoGrant={clockVideoGrant} /></>}
     </dialog>
     {lesson && <LessonPlayer key={lesson.id} adapter={adapter} lesson={lesson} close={closeLesson} open={setLesson} onLocalAction={handleLocalFloatAction} />}
     {toast && <div className={'app-toast' + (toast.error ? ' is-error' : '')} role="status" aria-live="polite">

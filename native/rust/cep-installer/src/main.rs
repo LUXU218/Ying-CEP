@@ -8,6 +8,7 @@ mod catalog;
 mod controller;
 mod downloader;
 mod env_check;
+mod mam2;
 mod migration;
 mod operations;
 mod package;
@@ -50,7 +51,14 @@ fn dispatch_args(args: &[String]) -> Result<(), String> {
     let cep_dir = path("--cep-dir").unwrap_or_else(paths::default_cep_extension_dir);
     let config = || paths::load_install_paths(&config_file)?
         .ok_or_else(|| format!("找不到现有路径配置：{}", config_file.display()));
-    let catalog = || downloader::resolve_catalog(value("--catalog"), path("--offline-dir").as_deref());
+    let catalog = || {
+        let source = downloader::resolve_catalog(value("--catalog"), path("--offline-dir").as_deref())?;
+        if value("--catalog").is_none() && source.2.is_none()
+            && let Some(installed) = mam2::installed_catalog(&cep_dir, &config_file)? {
+            return Ok(installed);
+        }
+        Ok::<_, String>(source)
+    };
     let skip_registry = flag("--skip-registry");
     let skip_ae = flag("--skip-ae-check");
 

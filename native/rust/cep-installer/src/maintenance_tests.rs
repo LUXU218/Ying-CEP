@@ -1497,7 +1497,7 @@ fn review_r1_installer_safety_and_catalog_regressions() {
 
     // P2-03 & P2-13: 增强功能组包含 pack-transitions，且保留压缩包增大数据盘空间预估
     let catalog = InstallerCatalog::builtin_default();
-    let sel = FeatureSelection { asr: true, translate: true, separation: true, matte: true, enhance: true, enable_cuda: true };
+    let sel = FeatureSelection { asr: true, translate: true, separation: true, matte: true, mam2: true, enhance: true, enable_cuda: true };
     let req_ids = sel.requested_feature_ids(&catalog);
     assert!(req_ids.iter().any(|id| id == "pack-transitions"), "增强组应包含 pack-transitions: {req_ids:?}");
     let plan = catalog.resolve_plan(&req_ids, true, true, &BTreeSet::new()).unwrap();

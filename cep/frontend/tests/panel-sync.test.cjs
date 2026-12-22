@@ -427,6 +427,48 @@ test('page effects and manual refresh coalesce on the real adapter stamp; the ol
   a.close(); b.close();
 });
 
+test('a sibling receiving the commit marker first keeps the workspace and its receipts', async t => {
+  const env = browser(), writer = env.pane(), reader = env.pane();
+  t.after(() => { writer.close(); reader.close(); });
+  const key = 'aelocalizer-cep-mock-workspace-ui-state-v2';
+  const api = reader.load('mock').createMockAdapter();
+  const initial = await api.request(route);
+  const update = JSON.parse(writer.localStorage.getItem(key));
+  update.syncCommit = 'commit-after-tone';
+  update.ui.revision++;
+  update.ui.appearance = { panelStyle: 'plain', plainTone: 'rose' };
+  update.receipts.push({ requestId: 'new-tone', workspaceEpoch: initial.workspaceEpoch,
+    revision: update.ui.revision, appliedFields: ['appearance'], rejectedFields: [] });
+  writer.localStorage.setItem(key + '-commit', update.syncCommit);
+  const reading = api.request(route + '?receipt=new-tone');
+  await turn();
+  writer.localStorage.setItem(key, JSON.stringify(update));
+  const result = await reading;
+  assert.equal(result.workspaceEpoch, initial.workspaceEpoch);
+  assert.equal(result.appearance.plainTone, 'rose');
+  assert.equal(result.receiptLookup.status, 'found');
+  assert.equal(result.receiptLookup.receipt.revision, update.ui.revision);
+});
+
+test('a durable snapshot rollback changes the mock epoch and invalidates old receipts', async t => {
+  const env = browser(), pane = env.pane();
+  t.after(() => pane.close());
+  const key = 'aelocalizer-cep-mock-workspace-ui-state-v2';
+  const api = pane.load('mock').createMockAdapter();
+  const initial = await api.request(route);
+  const previous = JSON.parse(pane.localStorage.getItem(key));
+  previous.receipts.push({ requestId: 'old-tone', workspaceEpoch: initial.workspaceEpoch });
+  pane.localStorage.setItem(key, JSON.stringify(previous));
+  pane.localStorage.setItem(key + '-commit', 'later-commit');
+  const reading = api.request(route);
+  await env.advance(16);
+  const recovered = await reading;
+  assert.notEqual(recovered.workspaceEpoch, initial.workspaceEpoch);
+  assert.match(recovered.workspaceEpoch, /^restore:/);
+  const result = await api.request(route + '?receipt=old-tone');
+  assert.equal(result.receiptLookup.status, 'expired');
+});
+
 test('mock receiving pane can locate an effect and a parameter before its own selection read', async () => {
   const env = browser(), a = env.pane(), b = env.pane();
   const mockA = a.load('mock').createMockAdapter(), mockB = b.load('mock').createMockAdapter();
@@ -3360,6 +3402,114 @@ for (const recordedRejection of [false, true]) {
     assert.equal(recovery.sync.readInitialSharedUiState().clockPrefs.bgPath, 'C.jpg');
   });
 }
+
+test('a sibling theme commit cannot interrupt the receipt read of a concurrent writer', async t => {
+  const env = browser(), pane = env.pane(), sibling = env.pane(), service = workspace(t);
+  t.after(() => { pane.close(); sibling.close(); });
+  const checking = deferred(), release = deferred();
+  let hold = false;
+  const adapter = { async request(url, method, body) {
+    const response = await service.request(url, method, body);
+    if (hold && method === 'GET') {
+      hold = false;
+      checking.resolve();
+      await release.promise;
+    }
+    if (method === 'POST') hold = true;
+    return response;
+  } };
+  await pane.sync.fetchSharedUiState(adapter);
+  await sibling.sync.fetchSharedUiState(service);
+  pane.sync.pushSharedUiState(adapter, { appearancePatch: { panelStyle: 'personal' } });
+  const saving = pane.sync.flushSharedUiState();
+  await checking.promise;
+  pane.visible(false);
+  pane.visible(true);
+  assert.equal(await sibling.sync.flushSharedUiState(), true);
+  await turn();
+  release.resolve();
+  assert.equal(await saving, true);
+  await turn();
+  assert.equal(pane.sync.getSharedUiSaveError(), null);
+  assert.equal((await service.get()).appearance.panelStyle, 'personal');
+  assert.equal(pane.sync.readConfirmedUiState().appearance.panelStyle, 'personal');
+});
+
+for (const validReceipt of [true, false]) {
+  test(`a lost reply after another panel drains the queue requires the exact applied receipt: ${validReceipt}`, async t => {
+    const env = browser(), service = workspace(t), pane = env.pane(), sibling = env.pane();
+    t.after(() => { pane.close(); sibling.close(); });
+    const posted = deferred(), offline = deferred();
+    let lookups = 0;
+    const adapter = { async request(url, method, patch) {
+      if (method === 'POST') {
+        posted.resolve();
+        await offline.promise;
+        throw new Error('lost connection');
+      }
+      const result = await service.request(url, method, patch);
+      if (url.startsWith(route + '?receipt=')) {
+        lookups++;
+        if (!validReceipt) result.receiptLookup.requestId = 'not-that-edit';
+      }
+      return result;
+    } };
+    await pane.sync.fetchSharedUiState(adapter);
+    await sibling.sync.fetchSharedUiState(service);
+    pane.sync.pushSharedUiState(adapter, { appearancePatch: { plainTone: 'rose' } });
+    const saving = pane.sync.flushSharedUiState();
+    await posted.promise;
+    assert.equal(await sibling.sync.flushSharedUiState(), true);
+    offline.resolve();
+    assert.equal(await saving, validReceipt);
+    assert.equal(lookups, 1);
+    assert.equal(pane.sync.getSharedUiSaveError() === null, validReceipt);
+    assert.equal((await service.get()).appearance.plainTone, 'rose');
+  });
+}
+
+test('plain panels suspend personal media without overwriting the saved theme or wallpaper', async t => {
+  const shared = workspace(t), reads = [], writes = [];
+  const pane = browser().pane({ globals: { Image: class { removeAttribute() {} } } });
+  t.after(() => pane.close());
+  const { normalizeAppearance, useAppearance } = pane.load('appearance');
+  assert.equal(normalizeAppearance(null).panelStyle, 'plain');
+  assert.equal(normalizeAppearance(null).plainTone, 'apricot');
+  assert.equal(normalizeAppearance({ plainTone: 'silver' }).panelStyle, 'plain');
+  assert.equal(normalizeAppearance({ plainTone: 'silver' }).plainTone, 'silver');
+  assert.equal(normalizeAppearance({ plainTone: 'rose', panelStyle: 'personal' }).plainTone, 'rose');
+  assert.equal(normalizeAppearance({ plainTone: 'unknown' }).plainTone, 'apricot');
+  assert.equal(normalizeAppearance({ colorMode: 'light' }).panelStyle, 'plain');
+  assert.equal(normalizeAppearance({ theme: 'amber' }).panelStyle, 'personal');
+  assert.equal(normalizeAppearance({ backdropKind: 'video' }).panelStyle, 'personal');
+  const legacy = { theme: 'ice', colorMode: 'dark', backdropKind: 'image', backdropSource: 'cep',
+    backdropPath: 'E:/wall.jpg', backdropName: 'wall.jpg', backdropAssetId: '', blur: 6 };
+  await shared.post({ appearance: legacy });
+  const picker = deferred();
+  const adapter = { mode: 'cep', assetUrl(file) { reads.push(file); return file; },
+    host() { return picker.promise; }, request(url, method, body) {
+      if (method === 'POST') writes.push(plain(body.appearancePatch));
+      return shared.request(url, method, body);
+    } };
+  await pane.sync.fetchSharedUiState(adapter);
+  const view = pane.mount(() => useAppearance(adapter));
+  assert.equal(view.render().state.panelStyle, 'personal');
+  const pending = view.render().pickCepFile();
+  view.render().update({ panelStyle: 'plain' });
+  picker.resolve({ paths: ['E:/late.jpg'] });
+  await pending;
+  assert.equal(await pane.sync.flushSharedUiState(), true);
+  assert.equal(view.render().backdropUrl, '');
+  assert.deepEqual((await shared.get()).appearance, { ...legacy, panelStyle: 'plain' });
+  assert.equal(normalizeAppearance((await shared.get()).appearance).panelStyle, 'plain');
+  assert.deepEqual(reads, ['E:/wall.jpg']);
+  view.render().update({ panelStyle: 'personal' });
+  assert.equal(await pane.sync.flushSharedUiState(), true);
+  assert.equal(view.render().state.blur, 6);
+  assert.deepEqual(reads, ['E:/wall.jpg', 'E:/wall.jpg']);
+  assert.deepEqual(writes, [{ panelStyle: 'plain' }, { panelStyle: 'personal' }]);
+  assert.deepEqual((await shared.get()).appearance, { ...legacy, panelStyle: 'personal' });
+});
 
 test('CEP images A -> B -> C keep both five-field chains when the workspace resets between GET and POST', async t => {
   const old = workspace(t), fresh = workspace(t), pane = browser().pane({ globals: {

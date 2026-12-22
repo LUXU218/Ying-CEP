@@ -6,6 +6,7 @@ import shutil
 from pathlib import Path
 
 from modular_catalog import check_core_name, sha256_file
+from mam2_catalog import check_manager
 
 ROOT = Path(__file__).resolve().parents[2]
 CEP = ROOT / "cep"
@@ -20,7 +21,8 @@ INTEGRATIONS = {
 }
 
 
-def stage(frontend: Path, runtime: Path, binaries: Path, guard: Path, output: Path, version: str):
+def stage(frontend: Path, runtime: Path, binaries: Path, guard: Path, output: Path, version: str,
+          manager: Path | None = None):
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
         raise ValueError("CEP 版本应为三段数字。")
     output = output.resolve()
@@ -85,6 +87,10 @@ def stage(frontend: Path, runtime: Path, binaries: Path, guard: Path, output: Pa
             copy(f, "assets/" + f.name)
     copy(binaries / "AeLocalizerService.exe", "runtime/localization/AeLocalizerService.exe")
     copy(binaries / "AeLocalizerSetup.exe", "runtime/installer/AeLocalizerSetup.exe")
+    if manager:
+        check_manager(manager, version)
+        for name in ("installer-catalog.json", f"packages/aeloc-cep-{version}-pack-mam2.zip"):
+            copy(manager / name, "runtime/installer/mam2/" + name)
     prefix = "runtime/localization/resources/rust-guard/"
     data = json.loads((guard / "version.json").read_text(encoding="utf-8-sig"))
     copy(guard / "version.json", prefix + "version.json")
@@ -107,4 +113,5 @@ if __name__ == "__main__":
     for directory in ("frontend", "runtime", "binaries", "guard", "output"):
         cli.add_argument("--" + directory, type=Path, required=True)
     cli.add_argument("--version", required=True)
+    cli.add_argument("--manager", type=Path)
     print("Staged", stage(**vars(cli.parse_args())), "verified files.")
