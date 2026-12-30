@@ -12,7 +12,7 @@ use crate::{
     adapt::optional,
     pe::{PeImage, Result, mismatch},
     profile::{
-        AE_2020_DRAW_BUILD, abspath, adapter_draw_candidate, checkbox_widget_profile,
+        AE_2020_DRAW_BUILD, DrawMode, abspath, adapter_draw_candidate, checkbox_widget_profile,
         classic_popup_from_image, classic_text_from_image, draw_with_image, popup_draw_profile,
         popup_label_from_image, popup_menu_profile, text_draw_profile,
     },
@@ -56,7 +56,7 @@ fn ae_year(path: &Path, draw: &Value) -> i32 {
 }
 
 pub fn derive_production(afterfxlib: &Path, dvaui: &Path) -> Result<ProductionProfiles> {
-    let (draw, image) = draw_with_image(afterfxlib, None, false, false)?;
+    let (draw, image) = draw_with_image(afterfxlib, None, false, DrawMode::Standard)?;
     let year = ae_year(afterfxlib, &draw);
     build_production_profiles(
         &image, dvaui, draw, year, true,

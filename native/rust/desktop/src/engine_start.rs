@@ -232,7 +232,7 @@ pub(crate) fn prepare(
     timing.target_us = elapsed_us(started);
     if status.as_ref().and_then(|status| status.host.as_ref()) != Some(&identity) {
         let started = Instant::now();
-        maintenance::verify_modules(root, &inventory.ae_version, Path::new(&identity.image))?;
+        maintenance::sync_modules(root, &inventory.ae_version, Path::new(&identity.image))?;
         timing.module_verify_us = elapsed_us(started);
     }
     if cancel.is_cancelled() { return Ok(None); }

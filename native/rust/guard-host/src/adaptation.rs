@@ -15,7 +15,7 @@ use aelocalizer_effect_owner::{fit_registry, read_effects};
 use aelocalizer_frida_language::LanguageTarget;
 use aelocalizer_guard_profile::{
     ProductionProfiles, ProfileError,
-    adapt::{analyze_adapter, verify_popup_layout},
+    adapt::{analyze_adapter_detailed, verify_popup_layout},
     derive_adopted_production, derive_production,
     pe::sha256_file,
     profile::AE_2020_DRAW_BUILD,
@@ -331,7 +331,7 @@ fn prepare(
             if !allow_probe {
                 return Err("adapter-awaiting-on-request".into());
             }
-            let mut candidate = analyze_adapter(
+            let (mut candidate, draw_error) = analyze_adapter_detailed(
                 &observed.version,
                 &observed.draw.path,
                 &observed.flt.path,
@@ -339,8 +339,13 @@ fn prepare(
                 observed.media.as_ref().map(|module| module.path.as_path()),
             )
             .map_err(|error| format!("adapter-static:{error}"))?;
-            if candidate["parameter_draw_sha"].as_str() != Some(draw_sha)
-                || candidate["flt_sha"].as_str() != Some(flt_sha)
+            if candidate["parameter_draw_sha"].as_str() != Some(draw_sha) {
+                if let Some(error) = draw_error {
+                    return Err(format!("adapter-static-draw:{error}"));
+                }
+                return Err("adapter-static-module-proofs-mismatch".into());
+            }
+            if candidate["flt_sha"].as_str() != Some(flt_sha)
                 || candidate["tdb_sha"].as_str() != Some(tdb_sha)
             {
                 return Err("adapter-static-module-proofs-mismatch".into());

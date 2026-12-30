@@ -156,6 +156,18 @@ pub fn analyze_adapter(
     tdb: &Path,
     codec: Option<&Path>,
 ) -> Result<Value> {
+    Ok(analyze_adapter_detailed(version, afterfxlib, flt, tdb, codec)?.0)
+}
+
+/// 同 `analyze_adapter`，同时返回 `AfterFXLib.dll` 静态校验失败时的原始原因，
+/// 避免守卫在自动适配失败时把真实原因吞成笼统的模块摘要不匹配。
+pub fn analyze_adapter_detailed(
+    version: &str,
+    afterfxlib: &Path,
+    flt: &Path,
+    tdb: &Path,
+    codec: Option<&Path>,
+) -> Result<(Value, Option<String>)> {
     let parts: Vec<&str> = version.split('.').collect();
     let [major, minor, revision, build] = parts.as_slice() else {
         return Err(mismatch("adapter requires a four-part AE build"));
@@ -180,10 +192,16 @@ pub fn analyze_adapter(
     let (group_vector, count_get, count_bytes, named_vector, named_map) =
         parameter_container(&tdb, parent, stream_match);
     let root_vtable = optional(flt_vtable(&flt.image, &flt.sha, PARADE_CLASS)).unwrap_or(0);
-    let draw = optional(Module::open(afterfxlib).and_then(|module| {
+    let (draw, draw_error) = match Module::open(afterfxlib).and_then(|module| {
         adapter_draw_candidate(&module.image.path, &module.sha, version)?;
         Ok(module)
-    }));
+    }) {
+        Ok(module) => (Some(module), None),
+        Err(error) => {
+            eprintln!("optional AE profile unavailable: {error}");
+            (None, Some(error.to_string()))
+        }
+    };
     let mut popup_layout_verified = false;
     let mut popup_media_sha = String::new();
     if version != AE_2020_DRAW_BUILD
@@ -207,7 +225,7 @@ pub fn analyze_adapter(
     if let Some(module) = &draw {
         module.verify_file()?;
     }
-    Ok(json!({
+    Ok((json!({
         "version": version,
         "host_version": host_version,
         "flt_sha": flt.sha,
@@ -238,7 +256,7 @@ pub fn analyze_adapter(
         "parameter_draw_sha": draw.map(|module| module.sha).unwrap_or_default(),
         "popup_layout_verified": popup_layout_verified,
         "popup_media_sha": popup_media_sha,
-    }))
+    }), draw_error))
 }
 
 pub(crate) fn optional<T>(result: Result<T>) -> Option<T> {

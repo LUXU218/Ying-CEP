@@ -207,11 +207,15 @@ fn direct_calls(text: &[u8], base: u32) -> impl Iterator<Item = (usize, u32)> {
     })
 }
 
-fn edb_draw_calls(image: &PeImage, exports: &Exports, expected_signature: &str) -> Result<(u32, Vec<usize>, Value)> {
+fn edb_draw_calls(
+    image: &PeImage,
+    exports: &Exports,
+    expected_signatures: &[&str],
+) -> Result<(u32, Vec<usize>, Value, String)> {
     let (signature, target) = unique(exports.iter().filter(|(name, _)| contains(name, DRAW_EXPORT)))
         .ok_or_else(|| mismatch("EDB_DrawString export unavailable or ambiguous"))?;
     let signature_sha = sha256_bytes(signature);
-    if signature_sha != expected_signature {
+    if !expected_signatures.iter().any(|&expected| signature_sha == expected) {
         return Err(mismatch(format!(
             "EDB_DrawString signature changed ({})",
             &signature_sha[..16]
@@ -222,10 +226,11 @@ fn edb_draw_calls(image: &PeImage, exports: &Exports, expected_signature: &str) 
         return Err(mismatch("empty .text"));
     }
     let offsets = direct_calls(text, text_rva).filter_map(|(pos, to)| (to == *target).then_some(pos)).collect();
-    Ok((*target, offsets, json!({
+    let profile = json!({
         "path": abspath(&image.path), "signature_sha256": signature_sha,
         "draw_export": String::from_utf8_lossy(signature), "arg_slot": DRAW_ARG_SLOT,
-    })))
+    });
+    Ok((*target, offsets, profile, signature_sha))
 }
 
 pub(crate) fn unique<T>(mut items: impl Iterator<Item = T>) -> Option<T> {
@@ -403,19 +408,32 @@ pub fn parade_vtable(path: &Path, sha: Option<&str>, allow_unknown: bool) -> Res
     flt_profile(path, sha, allow_unknown, PARADE_CLASS)
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum DrawMode {
+    /// AE 2021+ 及已知白名单构建的标准路径（单锚点、仅 STLAllocator）。
+    Standard,
+    /// AE 2020 17.1.4.37 已归档严格路径（仅 SBAAllocator、精确锚点、不启用未验证复选框）。
+    LegacyExact2020,
+    /// 其他 AE 2020 (17.x) 自动适配路径（同时支持 STLAllocator 与 SBAAllocator，双锚点匹配）。
+    Adapter2020,
+}
+
 pub fn draw_candidate(path: &Path, sha: Option<&str>, allow_unknown: bool) -> Result<Value> {
-    draw_with_image(path, sha, allow_unknown, false).map(|(draw, _)| draw)
+    draw_with_image(path, sha, allow_unknown, DrawMode::Standard).map(|(draw, _)| draw)
 }
 
 pub(crate) fn adapter_draw_candidate(path: &Path, sha: &str, version: &str) -> Result<(Value, PeImage)> {
-    let legacy = version == AE_2020_DRAW_BUILD;
-    if version.starts_with("17.") && !legacy {
-        return Err(mismatch("unrecognized AE 2020 draw build"));
-    }
     if sha.len() != 64 || !sha.bytes().all(|byte| byte.is_ascii_hexdigit()) {
         return Err(mismatch("adapter requires an AfterFXLib SHA-256"));
     }
-    draw_with_image(path, Some(sha), true, legacy)
+    let mode = if version == AE_2020_DRAW_BUILD {
+        DrawMode::LegacyExact2020
+    } else if version.starts_with("17.") {
+        DrawMode::Adapter2020
+    } else {
+        DrawMode::Standard
+    };
+    draw_with_image(path, Some(sha), true, mode)
 }
 
 // Keep the exact image whose hash and draw signature were verified until
@@ -425,19 +443,29 @@ pub(crate) fn draw_with_image(
     path: &Path,
     sha: Option<&str>,
     allow_unknown: bool,
-    legacy: bool,
+    mode: DrawMode,
 ) -> Result<(Value, PeImage)> {
     let (image, sha) = verified_image(path, sha, "afterfxlib", allow_unknown)?;
     let exports = image.export_refs()?;
-    let expected = if legacy { EDB_2020_SHA256 } else { EDB_SIGNATURE_SHA256 };
-    let (target, offsets, mut profile) = edb_draw_calls(&image, &exports, expected)?;
-    let anchor = draw_anchor(legacy);
+    let expected: &[&str] = match mode {
+        DrawMode::Standard => &[EDB_SIGNATURE_SHA256],
+        DrawMode::LegacyExact2020 => &[EDB_2020_SHA256],
+        DrawMode::Adapter2020 => &[EDB_SIGNATURE_SHA256, EDB_2020_SHA256],
+    };
+    let (target, offsets, mut profile, signature_sha) = edb_draw_calls(&image, &exports, expected)?;
+    let modern_anchor = (mode != DrawMode::LegacyExact2020).then(|| draw_anchor(false));
+    let legacy_anchor = (mode != DrawMode::Standard).then(|| draw_anchor(true));
     let (text, text_rva) = image.text()?;
     let mut scored: Vec<(f64, usize)> = Vec::new();
     for &pos in &offsets {
         if pos >= ANCHOR_BEFORE && pos + ANCHOR_AFTER <= text.len() {
             let window = &text[pos - ANCHOR_BEFORE..pos + ANCHOR_AFTER];
-            scored.push((difflib::ratio(&anchor, window), pos));
+            let score = [modern_anchor.as_deref(), legacy_anchor.as_deref()]
+                .into_iter()
+                .flatten()
+                .map(|anchor| difflib::ratio(anchor, window))
+                .fold(0.0_f64, f64::max);
+            scored.push((score, pos));
         }
     }
     if scored.is_empty() {
@@ -446,7 +474,7 @@ pub(crate) fn draw_with_image(
     scored.sort_unstable_by(|a, b| b.0.total_cmp(&a.0).then(b.1.cmp(&a.1)));
     let (top_score, top_off) = scored[0];
     let runner = scored.get(1).map(|(score, _)| *score).unwrap_or(0.0);
-    if legacy && (top_score != 1.0 || top_score - runner < MIN_MARGIN) {
+    if mode == DrawMode::LegacyExact2020 && (top_score != 1.0 || top_score - runner < MIN_MARGIN) {
         return Err(mismatch("AE 2020 requires a unique exact draw anchor"));
     }
     if top_score < MIN_SCORE {
@@ -469,7 +497,11 @@ pub(crate) fn draw_with_image(
         (draw_site(text, text_rva, top_off)?, Vec::new(), "single")
     };
     let version = known_version("afterfxlib", &sha);
-    let checkboxes = if legacy { Vec::new() } else { verified_checkbox_label(&image, target, &offsets)? };
+    let checkboxes = if mode == DrawMode::LegacyExact2020 || signature_sha != EDB_SIGNATURE_SHA256 {
+        Vec::new()
+    } else {
+        verified_checkbox_label(&image, target, &offsets)?
+    };
     merge(&mut profile, site);
     merge(&mut profile, json!({
         "kind": "afterfxlib", "sha256": sha, "known_version": version,
@@ -488,7 +520,8 @@ fn merge(dst: &mut Value, src: Value) {
 
 pub fn checkbox_draw_candidate(path: &Path, sha: Option<&str>) -> Result<Value> {
     let (image, sha) = verified_image(path, sha, "afterfxlib", true)?;
-    let (target, offsets, mut profile) = edb_draw_calls(&image, &image.export_refs()?, EDB_SIGNATURE_SHA256)?;
+    let (target, offsets, mut profile, _) =
+        edb_draw_calls(&image, &image.export_refs()?, &[EDB_SIGNATURE_SHA256])?;
     let sites = verified_checkbox_label(&image, target, &offsets)?;
     let [site] = sites.as_slice() else {
         return Err(mismatch("native Effect Controls checkbox draw site is not unique"));
@@ -1544,7 +1577,7 @@ mod draw_families {
     }
 
     #[test]
-    fn ae_2020_requires_the_documented_build_and_call_shape() {
+    fn ae_2020_requires_valid_sha_and_supported_call_shape() {
         let old = draw_anchor(true);
         let current = draw_anchor(false);
         assert_eq!(old.len(), ANCHOR_BEFORE + ANCHOR_AFTER);
@@ -1554,13 +1587,15 @@ mod draw_families {
         assert_eq!(site["call_bytes"], "e86156f0ff");
         assert_ne!(old, current);
         assert_eq!(difflib::ratio(&old, &old), 1.0);
-        let unknown = adapter_draw_candidate(Path::new("absent.dll"), "", "17.1.4.38");
+        for version in ["17.7.0.45", AE_2020_DRAW_BUILD] {
+            let absent = adapter_draw_candidate(Path::new("absent.dll"), "", version);
+            assert!(matches!(
+                absent, Err(ProfileError::Mismatch(message)) if message.contains("SHA-256")
+            ));
+        }
+        let missing = adapter_draw_candidate(Path::new("absent.dll"), &"0".repeat(64), "17.7.0.45");
         assert!(matches!(
-            unknown, Err(ProfileError::Mismatch(message)) if message.contains("unrecognized AE 2020")
-        ));
-        let absent = adapter_draw_candidate(Path::new("absent.dll"), "", AE_2020_DRAW_BUILD);
-        assert!(matches!(
-            absent, Err(ProfileError::Mismatch(message)) if message.contains("SHA-256")
+            missing, Err(ProfileError::Mismatch(message)) if message.contains("cannot read absent.dll")
         ));
     }
 }

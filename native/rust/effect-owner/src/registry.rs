@@ -187,8 +187,29 @@ fn field_matches(raw: &[u8], encoding: &str, expected: &str) -> bool {
     if raw.is_empty() {
         return expected.is_empty();
     }
-    if let Some(text) = decode_catalog_field(raw, encoding) {
-        return text == expected;
+    let decoded = decode_catalog_field(raw, encoding);
+    if decoded.as_deref() == Some(expected) {
+        return true;
+    }
+    // 旧版 AE（如中文版 AE 2020）的 ExtendScript 会将非 ASCII 的有符号 char
+    // 按字节符号扩展为 U+FF00+b 上报，需同时比对同一字节序列的宽化形式。
+    if raw.iter().any(|&byte| byte >= 0x80)
+        && raw
+            .iter()
+            .map(|&byte| {
+                if byte < 0x80 {
+                    char::from(byte)
+                } else {
+                    char::from_u32(0xFF00 + u32::from(byte))
+                        .expect("0xFF80..=0xFFFF is a scalar")
+                }
+            })
+            .eq(expected.chars())
+    {
+        return true;
+    }
+    if decoded.is_some() {
+        return false;
     }
     // A few legacy plugins expose Latin-1 or Windows-1252 labels.
     if raw.iter().copied().map(char::from).eq(expected.chars()) {

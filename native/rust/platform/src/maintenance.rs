@@ -31,23 +31,59 @@ pub fn trust_modules(root: &Path, version: &str, image: &Path) -> io::Result<usi
     check_modules(root, version, image, true)
 }
 
-fn check_modules(root: &Path, version: &str, image: &Path, retrust: bool) -> io::Result<usize> {
+/// 启动已确认存活的 AE 实例前自动同步模块基线。
+/// 同一年份切换小版本、升级或重装时记录变更日志并自动刷新，不再要求用户手动点击「重新信任」；
+/// 实际的 PE 特征与偏移安全校验由守卫进程按三元组 SHA-256 独立完成。
+pub fn sync_modules(root: &Path, version: &str, image: &Path) -> io::Result<usize> {
     let _lock = lock_file(root, "module-baseline.lock")?;
     let path = root.join(BASELINE);
+    let mut baseline = load_baseline(&path)?;
+    let current = read_modules(image)?;
+    let count = current.len();
+    if let Some(previous) = baseline.get(version) {
+        let changed = changed_modules(previous, &current);
+        if changed.is_empty() {
+            return Ok(count);
+        }
+        eprintln!(
+            "AE {version} 模块已变更（{}），已自动更新模块基线并交由守卫重新适配。",
+            changed.join("、")
+        );
+    }
+    baseline.insert(version.into(), current);
+    atomic_write(&path, &serde_json::to_vec_pretty(&baseline)?)?;
+    Ok(count)
+}
+
+fn load_baseline(path: &Path) -> io::Result<Baseline> {
     let mut baseline = Baseline::new();
-    if let Some(bytes) = read_optional(&path)? {
+    if let Some(bytes) = read_optional(path)? {
         let stored: serde_json::Value = serde_json::from_slice(&bytes)?;
         // 旧版全局记录没有 AE 版本号，不能用它确认当前版本。
         if stored.get("AfterFX.exe").is_none() {
             baseline = serde_json::from_value(stored)?;
         }
     }
+    Ok(baseline)
+}
+
+fn changed_modules<'a>(previous: &'a Modules, current: &'a Modules) -> Vec<&'a str> {
+    previous
+        .keys()
+        .chain(current.keys().filter(|name| !previous.contains_key(*name)))
+        .filter(|name| previous.get(*name) != current.get(*name))
+        .map(String::as_str)
+        .collect()
+}
+
+fn check_modules(root: &Path, version: &str, image: &Path, retrust: bool) -> io::Result<usize> {
+    let _lock = lock_file(root, "module-baseline.lock")?;
+    let path = root.join(BASELINE);
+    let mut baseline = load_baseline(&path)?;
     let current = read_modules(image)?;
     let count = current.len();
     if !retrust && let Some(previous) = baseline.get(version) {
-        let changed: Vec<_> = previous.keys()
-            .chain(current.keys().filter(|name| !previous.contains_key(*name)))
-            .filter(|name| previous.get(*name) != current.get(*name)).map(String::as_str).collect();
+        let changed = changed_modules(previous, &current);
         if !changed.is_empty() {
             return Err(io::Error::other(format!(
                 "AE 模块已变更（{}）。确认安装来源后，在引擎页点击「重新信任」。",
@@ -162,6 +198,32 @@ mod tests {
         assert!(verify_modules(&root, "2025", &image).is_err());
         fs::remove_file(install.join("FLT.dll")).unwrap();
         assert!(verify_modules(&root, "2024", &image).is_err());
+    }
+
+    #[test]
+    fn sync_modules_auto_refreshes_changed_minor_builds_without_manual_retrust() {
+        let run = tempfile::tempdir().unwrap();
+        let install = run.path().join("Support Files");
+        fs::create_dir(&install).unwrap();
+        let image = install.join("AfterFX.exe");
+        let flt = install.join("FLT.dll");
+        fs::write(&image, b"22.6.0.64-exe").unwrap();
+        fs::write(&flt, b"22.6.0.64-flt").unwrap();
+        let root = run.path().join("config");
+
+        // 首次同步写入基线。
+        assert_eq!(sync_modules(&root, "2022", &image).unwrap(), 2);
+        verify_modules(&root, "2022", &image).unwrap();
+
+        // 模拟同年份切换小版本（如 22.6.0.64 -> 22.5.0.53），应自动刷新基线且不再报错。
+        fs::write(&image, b"22.5.0.53-exe").unwrap();
+        fs::write(&flt, b"22.5.0.53-flt").unwrap();
+        assert_eq!(sync_modules(&root, "2022", &image).unwrap(), 2);
+        verify_modules(&root, "2022", &image).unwrap();
+
+        // AfterFX.exe 缺失时仍须严格失败，不静默放行。
+        fs::remove_file(&image).unwrap();
+        assert!(sync_modules(&root, "2022", &image).is_err());
     }
 
     #[test]

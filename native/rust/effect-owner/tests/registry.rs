@@ -211,3 +211,39 @@ fn uses_cross_encoding_only_when_neither_same_encoding_matches() {
         }
     );
 }
+
+#[test]
+fn matches_sign_extended_extendscript_catalog_fields() {
+    // 模拟中文版 AE 2020：内存中为 GBK 字节，ExtendScript app.effects 上报为 U+FF00+byte 宽化串。
+    let display_gbk: &[u8] = &[0xc4, 0xa3, 0xba, 0xfd]; // "模糊"
+    let category_gbk: &[u8] = &[0xc4, 0xa3, 0xba, 0xfd, 0xd3, 0xeb, 0xc8, 0xf1, 0xbb, 0xaf]; // "模糊与锐化"
+    let widen = |bytes: &[u8]| -> String {
+        bytes
+            .iter()
+            .map(|&b| {
+                if b < 0x80 {
+                    char::from(b)
+                } else {
+                    char::from_u32(0xFF00 + u32::from(b)).unwrap()
+                }
+            })
+            .collect()
+    };
+    let memory = fixture(&[
+        (display_gbk, b"ADBE Gaussian Blur 2", category_gbk),
+        (b"Burst", b"CC Burst", b"CC"),
+    ]);
+    let catalog = [
+        entry(&widen(display_gbk), "ADBE Gaussian Blur 2", &widen(category_gbk)),
+        entry("Burst", "CC Burst", "CC"),
+    ];
+    let layout = fit_registry(&memory, &profile("mbcs"), FLT, &catalog).unwrap();
+    assert_eq!(
+        layout,
+        RegistryLayout {
+            offset: OFFSET,
+            encoding: "mbcs".into(),
+            match_encoding: String::new()
+        }
+    );
+}

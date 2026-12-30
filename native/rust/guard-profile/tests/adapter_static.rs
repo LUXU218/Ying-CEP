@@ -2,7 +2,7 @@ use std::{env, fs, path::PathBuf};
 
 use aelocalizer_guard_profile::{
     ProfileError,
-    adapt::{analyze_adapter, verify_popup_layout},
+    adapt::{analyze_adapter, analyze_adapter_detailed, verify_popup_layout},
     agent::derive_adopted_production,
     pe::{PeImage, sha256_file},
     require_verified,
@@ -224,4 +224,72 @@ fn installed_static_candidates_match_supplied_python_evidence() {
         }
         println!("{version}: Rust static fields match Python");
     }
+}
+
+#[test]
+fn ae_2020_17_7_static_candidate_and_adopted_profiles() {
+    let support = env::var_os("AELOC_AE_2020_SUPPORT_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| {
+            PathBuf::from(r"C:\Program Files\Adobe\Adobe After Effects 2020\Support Files")
+        });
+    let draw = support.join("AfterFXLib.dll");
+    let flt = support.join("FLT.dll");
+    let tdb = support.join("TDB.dll");
+    let dvaui = support.join("dvaui.dll");
+    let media = support.join("MediaFoundation.dll");
+    if !(draw.is_file() && flt.is_file() && tdb.is_file() && dvaui.is_file()) {
+        eprintln!("skip: AE 2020 DLLs unavailable");
+        return;
+    }
+    let expected_sha = "2949e34bde8658d20fb4801024f4e1fea5d4069f92835279f5791f9344722b30";
+    if sha256_file(&draw).unwrap() != expected_sha {
+        eprintln!("skip: installed AE 2020 build is not 17.7.0.45");
+        return;
+    }
+    let version = "17.7.0.45";
+    let (candidate, draw_error) = analyze_adapter_detailed(
+        version,
+        &draw,
+        &flt,
+        &tdb,
+        media.is_file().then_some(media.as_path()),
+    )
+    .expect("17.7.0.45 static candidate");
+    assert_eq!(draw_error, None);
+    assert_eq!(candidate["parameter_draw_sha"], expected_sha);
+    assert_eq!(candidate["popup_layout_verified"], true);
+    assert_eq!(candidate["popup_media_sha"], "");
+
+    let profiles = derive_adopted_production(
+        &draw,
+        &dvaui,
+        version,
+        expected_sha,
+        candidate["popup_layout_verified"].as_bool().unwrap(),
+    )
+    .expect("17.7.0.45 adopted profiles");
+    assert_eq!(profiles.draw["call_rva"], 0x16e3e75);
+    assert_eq!(profiles.draw["draw_family"], "single");
+    assert_eq!(profiles.draw["checkbox_sites"].as_array().map(Vec::len), Some(1));
+    assert!(!profiles.classic_text.is_null());
+    assert!(!profiles.classic_popup.is_null());
+    assert!(!profiles.layer_popup.is_null());
+    assert!(!profiles.popup.is_null());
+    assert!(profiles.popup_error.is_empty());
+
+    // 破坏 AfterFXLib.dll 时应透传具体错误原因而不是静默吞错。
+    let dir = tempfile::tempdir().unwrap();
+    let broken_draw = dir.path().join("AfterFXLib.dll");
+    fs::write(&broken_draw, b"not a PE image").unwrap();
+    let (broken_candidate, broken_error) =
+        analyze_adapter_detailed(version, &broken_draw, &flt, &tdb, None)
+            .expect("broken draw still returns registry candidate");
+    assert_eq!(broken_candidate["parameter_draw_sha"], "");
+    assert!(
+        broken_error
+            .as_deref()
+            .is_some_and(|msg| !msg.is_empty()),
+        "expected preserved draw error, got: {broken_error:?}"
+    );
 }
